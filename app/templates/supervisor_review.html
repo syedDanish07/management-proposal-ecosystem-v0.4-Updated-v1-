@@ -1,84 +1,167 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Review Proposal {{ p.id }}</h1>
+<div class="page-header">
+  <div>
+    <h1>Review Proposal</h1>
+    <p class="muted">
+      <strong>{{ p.title }}</strong>
+      · <code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code>
+      · <span class="pill {{ p.status | status_pill_class }}">{{ p.status | status_label }}</span>
+    </p>
+  </div>
+  <a class="btn btn-secondary" href="/supervisor"><i data-lucide="arrow-left"></i>Back to queue</a>
+</div>
+
+{# Workflow stepper #}
+{% set st = p.status %}
+{% set step_map = {
+  'Draft': 1, 'Needs Revision': 1, 'Clarification Required': 1, 'Further Review': 1,
+  'Submitted': 2, 'Pending Critical Verification': 3, 'Pending Management Decision': 4,
+  'Approved': 5, 'Rejected': 5
+} %}
+{% set current = step_map.get(st, 1) %}
+<div class="stepper" aria-label="Workflow progress">
+  <div class="stepper-step {% if current >= 1 %}stepper-step--done{% endif %} {% if current == 1 %}stepper-step--current{% endif %}">
+    <span class="stepper-dot">1</span><span class="stepper-label">Draft</span>
+  </div>
+  <div class="stepper-line {% if current >= 2 %}stepper-line--done{% endif %}"></div>
+  <div class="stepper-step {% if current >= 2 %}stepper-step--done{% endif %} {% if current == 2 %}stepper-step--current{% endif %}">
+    <span class="stepper-dot">2</span><span class="stepper-label">Submitted</span>
+  </div>
+  <div class="stepper-line {% if current >= 3 %}stepper-line--done{% endif %}"></div>
+  <div class="stepper-step {% if current >= 3 %}stepper-step--done{% endif %} {% if current == 3 %}stepper-step--current{% endif %}">
+    <span class="stepper-dot">3</span><span class="stepper-label">Under Review</span>
+  </div>
+  <div class="stepper-line {% if current >= 4 %}stepper-line--done{% endif %}"></div>
+  <div class="stepper-step {% if current >= 4 %}stepper-step--done{% endif %} {% if current == 4 %}stepper-step--current{% endif %}">
+    <span class="stepper-dot">4</span><span class="stepper-label">Management</span>
+  </div>
+  <div class="stepper-line {% if current >= 5 %}stepper-line--done{% endif %}"></div>
+  <div class="stepper-step {% if current >= 5 %}stepper-step--done{% endif %} {% if current == 5 %}stepper-step--current{% endif %} {% if st == 'Rejected' %}stepper-step--rejected{% endif %}">
+    <span class="stepper-dot">5</span><span class="stepper-label">{% if st == 'Rejected' %}Rejected{% else %}Approved{% endif %}</span>
+  </div>
+</div>
+
 {% set rec = recorded %}
 {% set err = error %}
 {% if rec %}
-<div class="card" style="background:#dcfce7;border:1px solid #166534;">
-  <strong style="color:#166534">
-    {% if rec == 'verified' %}Decision recorded — proposal is Verified. Final PDF/DOCX snapshot generated.
-    {% elif rec == 'revision' %}Decision recorded — proposal sent back for revision.
-    {% elif rec == 'clarification' %}Decision recorded — clarification requested from employee.
-    {% else %}Decision recorded.{% endif %}
-  </strong>
+<div class="flash" role="status">
+  {% if rec == 'verified' %}Decision recorded — proposal is Verified. It has moved to Critical Verification.
+  {% elif rec == 'revision' %}Decision recorded — proposal sent back for revision.
+  {% elif rec == 'clarification' %}Decision recorded — clarification requested from employee.
+  {% else %}Decision recorded.{% endif %}
 </div>
 {% elif err %}
-<div class="card" style="background:#fee2e2;border:1px solid #991b1b;">
-  <strong style="color:#991b1b">
-    {% if err == 'invalid_decision' %}Invalid decision — please choose one of the three options.
-    {% elif err == 'not_submitted' %}This proposal is not in Submitted state — a decision cannot be recorded right now.
-    {% elif err == 'awaiting_revision' %}AI gate returned this for revision — employee must revise and resubmit.
-    {% elif err == 'gate_not_passed' %}AI check has not passed for this submission yet. Ask the employee to run AI processing.
-    {% elif err == 'not_assigned' %}You are not the assigned reviewer for this proposal.
-    {% else %}Action could not be completed.{% endif %}
-  </strong>
+<div class="flash flash--error" role="alert">
+  {% if err == 'invalid_decision' %}Invalid decision — please choose one of the three options.
+  {% elif err == 'not_submitted' %}This proposal is not in Submitted state — a decision cannot be recorded right now.
+  {% elif err == 'awaiting_revision' %}AI gate returned this for revision — employee must revise and resubmit.
+  {% elif err == 'gate_not_passed' %}AI check has not passed for this submission yet. Ask the employee to run AI processing.
+  {% elif err == 'not_assigned' %}You are not the assigned reviewer for this proposal.
+  {% else %}Action could not be completed.{% endif %}
 </div>
 {% endif %}
+
 <div class="card">
-  <p><strong>Title:</strong> {{ p.title }}</p>
-  <p><strong>Owner:</strong> {{ p.display_name }} ({{ p.email }})</p>
-  <p><strong>Department:</strong> {{ p.owner_dept }}</p>
-  <p><strong>Status:</strong> {{ p.status }}</p>
-  <p><strong>Submitted:</strong> {{ p.submitted_at or '—' }}</p>
-  <p><a class="action-link" href="/supervisor">← Back to queue</a></p>
-  <p><strong>Documents:</strong>
-    <a class="action-link" href="/proposals/{{ p.id }}/document.pdf">Download PDF</a> ·
-    <a class="action-link" href="/proposals/{{ p.id }}/document.docx">Download DOCX</a>
-  </p>
+  <div class="grid-2">
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Owner</p>
+      <p style="margin:0"><strong>{{ p.display_name }}</strong><br><span class="muted" style="font-size:13px">{{ p.email }}</span></p>
+    </div>
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Department</p>
+      <p style="margin:0">{{ p.owner_dept }}</p>
+    </div>
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Submitted</p>
+      <p style="margin:0">{{ p.submitted_at or '—' }}</p>
+    </div>
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Documents</p>
+      <p style="margin:0">
+        <a class="btn-link" href="/proposals/{{ p.id }}/document.pdf"><i data-lucide="file-text" style="width:13px;height:13px"></i> PDF</a> ·
+        <a class="btn-link" href="/proposals/{{ p.id }}/document.docx"><i data-lucide="file-text" style="width:13px;height:13px"></i> DOCX</a>
+      </p>
+    </div>
+  </div>
 </div>
 
 <div class="card">
-  <p><strong>AI check (simulated):</strong>
+  <div class="card-header">
+    <h3>AI check (simulated)</h3>
+  </div>
+  <p style="margin:0">
     {% if gate_status == 'RETURNED FOR REVISION' %}
-      <span style="color:#991b1b;font-weight:600">Needs changes — awaiting employee revision; decision cannot be recorded yet</span>
+      <span class="pill pill--needs-revision">Needs changes</span> — awaiting employee revision; decision cannot be recorded yet
     {% elif gate_status == 'FORMATTED FOR HUMAN VERIFICATION' %}
-      <span style="color:#166534;font-weight:600">Ready for supervisor review</span>
+      <span class="pill pill--approved">Ready for supervisor review</span>
     {% else %}
-      <span class="muted">{{ gate_status }}</span>
+      <span class="pill pill--muted">{{ gate_status or 'Not run' }}</span>
     {% endif %}
   </p>
 </div>
 
 {% for r in rows %}
-<div class="card">
-  <h3>{{ r.code }} — {{ r.question }}</h3>
-  <p class="muted">{{ r.framework }} · {{ r.requirement_type }} · Status: <strong>{{ r.status }}</strong></p>
+<div class="card req-card">
+  <div class="req-head">
+    <span class="req-num">{{ loop.index }}</span>
+    <div>
+      <h3>{{ r.code }} — {{ r.question }}</h3>
+      <p class="muted">
+        <span class="pill pill--muted">{{ r.framework }}</span>
+        <span class="pill {% if r.requirement_type == 'Mandatory' %}pill--needs-revision{% else %}pill--muted{% endif %}">{{ r.requirement_type }}</span>
+        Status: <strong>{{ r.status }}</strong>
+      </p>
+    </div>
+  </div>
   <p><strong>Answer:</strong><br>{{ r.answer or '(no answer)' }}</p>
   {% if r.evidence %}
-  <p class="muted"><strong>Evidence:</strong></p>
-  <ul>
+  <p class="muted" style="margin:12px 0 6px"><strong>Evidence:</strong></p>
+  <div class="evidence-chips">
     {% for e in r.evidence %}
-    <li>{% if e.kind == 'link' %}<a href="{{ e.link_url }}" target="_blank" rel="noopener">{{ e.link_url }}</a>{% else %}<a href="/proposals/{{ p.id }}/evidence/{{ e.id }}">{{ e.original_name }} (download)</a>{% endif %}</li>
+    <div class="evidence-chip">
+      {% if e.kind == 'link' %}
+        <i data-lucide="link"></i><a href="{{ e.link_url }}" target="_blank" rel="noopener">{{ e.link_url[:60] }}{% if e.link_url|length > 60 %}…{% endif %}</a>
+      {% else %}
+        <i data-lucide="paperclip"></i><a href="/proposals/{{ p.id }}/evidence/{{ e.id }}">{{ e.original_name }} (download)</a>
+      {% endif %}
+    </div>
     {% endfor %}
-  </ul>
+  </div>
   {% endif %}
 </div>
 {% endfor %}
 
 <div class="card">
-  <h3>Prior decisions</h3>
-  <table>
-    <tr><th>Reviewer</th><th>Decision</th><th>Comments</th><th>When</th></tr>
-    {% for r in reviews %}
-    <tr><td>{{ r.reviewer_name }}</td><td>{{ r.decision }}</td><td>{{ r.comments or '' }}</td><td>{{ r.created_at }}</td></tr>
-    {% else %}
-    <tr><td colspan="4" class="muted">No decisions recorded yet.</td></tr>
-    {% endfor %}
-  </table>
+  <div class="card-header">
+    <h3>Prior decisions</h3>
+  </div>
+  {% if reviews %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>Reviewer</th><th>Decision</th><th>Comments</th><th>When</th></tr>
+      {% for r in reviews %}
+      <tr>
+        <td>{{ r.reviewer_name }}</td>
+        <td>{{ r.decision }}</td>
+        <td>{{ r.comments or '—' }}</td>
+        <td class="muted">{{ r.created_at[:10] }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="clock"></i>
+    <div class="empty-state-title">No decisions recorded yet</div>
+  </div>
+  {% endif %}
 </div>
 
-<div class="card">
-  <h3>Record decision</h3>
+<div class="card card--amber-accent">
+  <div class="card-header">
+    <h3><i data-lucide="gavel" style="width:16px;height:16px;margin-right:6px"></i>Record decision</h3>
+  </div>
   {% if can_decide %}
   <form method="post" action="/supervisor/proposals/{{ p.id }}/decision">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -89,8 +172,8 @@
       <option>Insufficient Supporting Evidence</option>
     </select>
     <label>Comments</label>
-    <textarea name="comments" rows="4"></textarea>
-    <button class="btn" type="submit">Record decision</button>
+    <textarea name="comments" rows="4" placeholder="Add comments for the record…"></textarea>
+    <button class="btn" type="submit"><i data-lucide="check"></i>Record decision</button>
   </form>
   {% else %}
   <p class="muted">
@@ -100,8 +183,8 @@
       Returned for revision — awaiting employee resubmission. No decision can be recorded yet.
     {% elif p.status == 'Clarification Required' %}
       Clarification requested — awaiting employee response. No decision can be recorded yet.
-    {% elif p.status == 'Verified' %}
-      This proposal has already been verified. No further decision is needed.
+    {% elif p.status == 'Verified' or p.status == 'Pending Critical Verification' %}
+      This proposal has already been verified and moved to Critical Verification. No further supervisor decision is needed.
     {% elif gate_status != 'FORMATTED FOR HUMAN VERIFICATION' %}
       AI verification has not passed for this submission yet (gate: {{ gate_status }}). Ask the employee to run AI processing first.
     {% else %}

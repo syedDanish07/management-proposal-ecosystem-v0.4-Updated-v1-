@@ -12,8 +12,13 @@ class AIProvider(ABC):
     is_simulated: bool = True
 
     @abstractmethod
-    def generate_draft(self, inputs: dict, skill_text: str) -> str:
-        """Skill 01 — draft proposal from requirement inputs."""
+    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "") -> str:
+        """Skill 01 — draft proposal from requirement inputs.
+
+        template_text: optional active report template content (from template_files table).
+        category_context: optional category reference material (from category_references).
+        Empty string for either means none supplied — provider should fall back gracefully.
+        """
 
     @abstractmethod
     def critique(self, draft: str, mandate: str, skill_text: str) -> list[dict]:

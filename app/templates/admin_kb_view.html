@@ -1,32 +1,52 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Knowledge Base — {{ doc.title }}</h1>
-<p><a href="/admin/kb">← Back to Knowledge Base</a></p>
-
-<div class="card">
-  <p><strong>Provenance:</strong> {{ doc.provenance or '—' }}</p>
-  <p><strong>Created:</strong> {{ doc.created_at }}</p>
+<div class="page-header">
+  <div>
+    <h1>Knowledge Base — {{ doc.title }}</h1>
+    <p class="muted">{{ doc.provenance or 'No provenance recorded' }}</p>
+  </div>
+  <a class="btn btn-secondary" href="/admin/kb"><i data-lucide="arrow-left"></i>Back to Knowledge Base</a>
 </div>
 
 <div class="card">
-  <h3>Add a new version</h3>
-  <form method="post" action="/admin/kb/{{ doc.id }}/version">
+  <div class="grid-2">
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Provenance</p>
+      <p style="margin:0">{{ doc.provenance or '—' }}</p>
+    </div>
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Created</p>
+      <p style="margin:0">{{ doc.created_at }}</p>
+    </div>
+  </div>
+</div>
+
+<div class="card card--amber-accent">
+  <div class="card-header">
+    <h3><i data-lucide="file-plus" style="width:16px;height:16px;margin-right:6px"></i>Add a new version</h3>
+  </div>
+  <form method="post" action="/admin/kb/{{ doc.id }}/version" class="form-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Content</label>
-    <textarea name="content" rows="8" required></textarea>
-    <label>Change note</label>
-    <input name="note" placeholder="e.g. Corrected citation">
-    <button class="btn" type="submit">Add version</button>
+    <div style="grid-column:1/-1"><label>Content</label><textarea name="content" rows="8" required></textarea></div>
+    <div><label>Change note</label><input name="note" placeholder="e.g. Corrected citation"></div>
+    <div style="grid-column:1/-1"><button class="btn" type="submit"><i data-lucide="check"></i>Add version</button></div>
   </form>
 </div>
 
 {% for v in versions %}
 <div class="card">
-  <h3>Version {{ v.version }}</h3>
-  <p class="muted">{{ v.note }} · {{ v.created_at }}</p>
-  <pre style="white-space:pre-wrap">{{ v.content }}</pre>
+  <div class="card-header">
+    <h3><span class="pill pill--muted">Version {{ v.version }}</span></h3>
+    <p class="muted">{{ v.note }} · {{ v.created_at }}</p>
+  </div>
+  <pre style="white-space:pre-wrap;font-family:var(--font-mono);font-size:12.5px">{{ v.content }}</pre>
 </div>
 {% else %}
-<div class="card"><p class="muted">No versions yet.</p></div>
+<div class="card">
+  <div class="empty-state">
+    <i data-lucide="file-text"></i>
+    <div class="empty-state-title">No versions yet</div>
+  </div>
+</div>
 {% endfor %}
 {% endblock %}

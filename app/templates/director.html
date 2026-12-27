@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Director Dashboard</h1>
+    <p class="muted">Pipeline overview — awaiting decisions and verification</p>
+  </div>
+  <a class="btn btn-secondary" href="/director/analytics"><i data-lucide="bar-chart-3"></i>Analytics</a>
+</div>
+
+{# Pipeline Snapshot #}
+{% set status_icons = {
+  'Draft': 'file-pen',
+  'Submitted': 'send',
+  'Pending Critical Verification': 'shield-check',
+  'Pending Management Decision': 'gavel',
+  'Approved': 'check-circle',
+  'Rejected': 'x-circle',
+  'Further Review': 'refresh-cw',
+  'Needs Revision': 'edit'
+} %}
+<div class="card">
+  <div class="card-header">
+    <h3>Pipeline Snapshot</h3>
+    <p class="muted">All proposals across the workflow — current state</p>
+  </div>
+  <div class="stat-grid">
+    {% for s in status_icons.keys() %}
+    <div class="stat stat--compact">
+      <i data-lucide="{{ status_icons[s] }}"></i>
+      <div class="stat-num" data-count="{{ pipeline_counts.get(s, 0) }}">{{ pipeline_counts.get(s, 0) }}</div>
+      <div class="stat-label">{{ s }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+{# Management Decision Queue #}
+<div class="card card--amber-accent">
+  <div class="card-header">
+    <h3><i data-lucide="gavel" style="width:16px;height:16px;margin-right:6px"></i>Management Decision Queue
+      {% if md_queue %}<span class="pill pill--review">{{ md_queue|length }}</span>{% endif %}
+    </h3>
+    <p class="muted">Proposals awaiting your decision — Director only</p>
+  </div>
+  {% if md_queue %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>ID</th><th>Title</th><th>Owner</th><th>Submitted</th><th></th></tr>
+      {% for p in md_queue %}
+      <tr>
+        <td><code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code></td>
+        <td><strong>{{ p.title }}</strong></td>
+        <td>{{ p.owner_name }}</td>
+        <td class="muted">{{ (p.submitted_at or '—')[:10] }}</td>
+        <td><a href="/proposals/{{ p.id }}/management-decision" class="btn btn-secondary" style="padding:5px 10px;font-size:12.5px">Decide →</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="check-circle"></i>
+    <div class="empty-state-title">No proposals awaiting your decision</div>
+  </div>
+  {% endif %}
+</div>
+
+{# Critical Verification Queue #}
+<div class="card card--blue-accent">
+  <div class="card-header">
+    <h3><i data-lucide="shield-check" style="width:16px;height:16px;margin-right:6px"></i>Critical Verification Queue
+      {% if cv_queue %}<span class="pill pill--submitted">{{ cv_queue|length }}</span>{% endif %}
+    </h3>
+    <p class="muted">Proposals awaiting Critical Verification — you can record alongside ITDSM + Admin</p>
+  </div>
+  {% if cv_queue %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>ID</th><th>Title</th><th>Owner</th><th>Submitted</th><th></th></tr>
+      {% for p in cv_queue %}
+      <tr>
+        <td><code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code></td>
+        <td><strong>{{ p.title }}</strong></td>
+        <td>{{ p.owner_name }}</td>
+        <td class="muted">{{ (p.submitted_at or '—')[:10] }}</td>
+        <td><a href="/proposals/{{ p.id }}/critical-verification" class="btn btn-secondary" style="padding:5px 10px;font-size:12.5px">Open →</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="shield-check"></i>
+    <div class="empty-state-title">No proposals in Critical Verification</div>
+  </div>
+  {% endif %}
+</div>
+
+{# Recent Decisions #}
+<div class="card">
+  <div class="card-header">
+    <h3>Recent Decisions</h3>
+    <p class="muted">Your last 10 management decisions</p>
+  </div>
+  {% if recent_decisions %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>Proposal</th><th>Decision</th><th>Comments</th><th>When</th></tr>
+      {% for d in recent_decisions %}
+      <tr>
+        <td><code style="font-family:var(--font-mono);font-size:11px">{{ d.proposal_id }}</code> — {{ d.proposal_title }}</td>
+        <td>
+          {% if d.decision == 'Approved' %}<span class="pill pill--approved">Approved</span>
+          {% elif d.decision == 'Rejected' %}<span class="pill pill--rejected">Rejected</span>
+          {% elif d.decision == 'Further Review' %}<span class="pill pill--further-review">Further Review</span>
+          {% else %}<span class="pill pill--muted">{{ d.decision }}</span>{% endif %}
+        </td>
+        <td>{{ d.comments or '—' }}</td>
+        <td class="muted">{{ d.created_at[:10] }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="clock"></i>
+    <div class="empty-state-title">No decisions recorded yet</div>
+  </div>
+  {% endif %}
+</div>
+
+{# Approval Rate #}
+<div class="card">
+  <div class="card-header">
+    <h3>Your Approval Rate</h3>
+    <p class="muted">Based on your decisions to date</p>
+  </div>
+  <div class="summary-strip">
+    <div class="stat"><span>Approval rate</span><b style="font-size:28px">{{ approval_rate }}%</b></div>
+    <div class="stat"><span>Approved</span><b data-count="{{ decision_stats.get('Approved', 0) }}">{{ decision_stats.get('Approved', 0) }}</b></div>
+    <div class="stat"><span>Rejected</span><b data-count="{{ decision_stats.get('Rejected', 0) }}">{{ decision_stats.get('Rejected', 0) }}</b></div>
+    <div class="stat"><span>Further Review</span><b data-count="{{ decision_stats.get('Further Review', 0) }}">{{ decision_stats.get('Further Review', 0) }}</b></div>
+    <div class="stat"><span>Total</span><b data-count="{{ total_decisions }}">{{ total_decisions }}</b></div>
+  </div>
+</div>
+
+{# All Proposals — collapsible #}
+<details class="card">
+  <summary style="cursor:pointer"><strong>All proposals</strong> <span class="muted" style="font-size:var(--fs-xs)">— {{ all_proposals|length }} total, read-only</span></summary>
+  <div class="table-wrap" style="margin-top:12px">
+    <table>
+      <tr><th>ID</th><th>Title</th><th>Owner</th><th>Status</th><th>Created</th></tr>
+      {% for p in all_proposals %}
+      <tr>
+        <td><code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code></td>
+        <td>{{ p.title }}</td>
+        <td>{{ p.owner_name }}</td>
+        <td><span class="pill {{ p.status | status_pill_class }}">{{ p.status | status_label }}</span></td>
+        <td class="muted">{{ p.created_at[:10] }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+</details>
+{% endblock %}

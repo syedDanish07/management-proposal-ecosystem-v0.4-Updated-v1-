@@ -1,44 +1,85 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>My Proposals</h1>
-<div class="card" style="background:#eff6ff;border-color:#93c5fd">
-  <strong>What to do next:</strong> create a draft → click Edit → answer all 10 questions → add evidence if you have it → Submit for review → Run AI processing.
-  <a href="/help">Need help?</a>
+<div class="page-header">
+  <div>
+    <h1>My Proposals</h1>
+    <p class="muted">{{ proposals|length }} proposal{% if proposals|length != 1 %}s{% endif %}</p>
+  </div>
+  <a href="#new-proposal" class="btn"><i data-lucide="plus"></i>New proposal</a>
 </div>
-<div class="card">
-  <h3>Create a new draft proposal</h3>
-  <form method="post" action="/employee/proposals">
+
+<div class="callout">
+  <i data-lucide="lightbulb" class="callout-icon"></i>
+  <div><strong>What to do next:</strong> create a draft → click Edit → answer all 10 questions → add evidence if you have it → Submit for review → Run AI processing. <a href="/help">Need help?</a></div>
+</div>
+
+<div class="card" id="new-proposal">
+  <div class="card-header">
+    <h3>Create a new draft proposal</h3>
+    <p class="muted">Give it a title and choose the proposal category.</p>
+  </div>
+  <form method="post" action="/employee/proposals" class="form-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="title">Proposal title</label>
-    <input id="title" name="title" required placeholder="e.g. Staff Portal Upgrade">
-    <button class="btn" type="submit">Create draft</button>
+    <div class="form-field">
+      <label for="title">Proposal title <span class="req">*</span></label>
+      <input id="title" name="title" required placeholder="e.g. Staff Portal Upgrade">
+    </div>
+    <div class="form-field">
+      <label for="category_id">Proposal category <span class="req">*</span></label>
+      <select id="category_id" name="category_id" required>
+        <option value="">-- select category --</option>
+        {% for c in categories %}
+        <option value="{{ c.id }}">{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-actions">
+      <button class="btn" type="submit"><i data-lucide="plus"></i>Create draft</button>
+    </div>
   </form>
 </div>
+
 <div class="card">
-  <h3>Your proposals</h3>
-  <table>
-    <tr><th>ID</th><th>Title</th><th>Status</th><th>Created</th><th></th></tr>
-    {% for p in proposals %}
-    <tr>
-      <td>{{ p.id }}</td><td>{{ p.title }}</td><td>{{ p.status }}</td><td>{{ p.created_at }}</td>
-      <td style="white-space:nowrap">
-        <a href="/proposals/{{ p.id }}">Open</a>
-        <details class="menu">
-          <summary>⋮</summary>
-          <div class="menu-dropdown">
-            <a href="/proposals/{{ p.id }}/edit">Edit</a>
-            <a href="/proposals/{{ p.id }}/ai-result">AI result</a>
-            <form method="post" action="/employee/proposals/{{ p.id }}/delete" data-confirm="Are you sure you want to delete this proposal? It will be hidden from your list but kept for supervisors.">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <button type="submit" class="danger">Delete</button>
-            </form>
-          </div>
-        </details>
-      </td>
-    </tr>
-    {% else %}
-    <tr><td colspan="5" class="muted">No proposals yet.</td></tr>
-    {% endfor %}
-  </table>
+  <div class="card-header">
+    <h3>Your proposals</h3>
+  </div>
+  {% if proposals %}
+  <div class="table-wrap">
+    <table>
+      <tr>
+        <th>ID</th><th>Title</th><th>Category</th><th>Status</th><th>Created</th><th></th>
+      </tr>
+      {% for p in proposals %}
+      <tr>
+        <td><code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code></td>
+        <td><strong>{{ p.title }}</strong></td>
+        <td>{% if p.category_name %}<span class="pill pill--muted">{{ p.category_name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td><span class="pill {{ p.status | status_pill_class }}">{{ p.status | status_label }}</span></td>
+        <td class="muted">{{ p.created_at[:10] }}</td>
+        <td style="white-space:nowrap;text-align:right">
+          <a href="/proposals/{{ p.id }}" class="btn btn-secondary" style="padding:5px 10px;font-size:12.5px">Open</a>
+          <details class="menu">
+            <summary class="icon-btn" aria-label="More actions"><i data-lucide="more-vertical"></i></summary>
+            <div class="menu-dropdown">
+              <a href="/proposals/{{ p.id }}/edit">Edit</a>
+              <a href="/proposals/{{ p.id }}/ai-result">AI result</a>
+              <form method="post" action="/employee/proposals/{{ p.id }}/delete" data-confirm="Are you sure you want to delete this proposal? It will be hidden from your list but kept for supervisors.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="danger">Delete</button>
+              </form>
+            </div>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="inbox"></i>
+    <div class="empty-state-title">No proposals yet</div>
+    <div class="empty-state-hint">Create your first draft proposal above to get started.</div>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

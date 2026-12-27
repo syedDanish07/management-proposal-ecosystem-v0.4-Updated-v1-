@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Management Decision</h1>
+    <p class="muted">
+      <strong>{{ p.title }}</strong>
+      · <code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code>
+      · <span class="pill {{ p.status | status_pill_class }}">{{ p.status | status_label }}</span>
+    </p>
+  </div>
+  <a class="btn btn-secondary" href="/director"><i data-lucide="arrow-left"></i>Back to Director Dashboard</a>
+</div>
+
+<div class="card">
+  <div class="grid-2">
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Owner</p>
+      <p style="margin:0"><strong>{{ p.display_name }}</strong><br><span class="muted" style="font-size:13px">{{ p.email }}</span></p>
+    </div>
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Department</p>
+      <p style="margin:0">{{ p.owner_dept }}</p>
+    </div>
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Submitted</p>
+      <p style="margin:0">{{ p.submitted_at or '—' }}</p>
+    </div>
+    <div>
+      <p class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px">Documents</p>
+      <p style="margin:0">
+        <a class="btn-link" href="/proposals/{{ p.id }}/document.pdf"><i data-lucide="file-text" style="width:13px;height:13px"></i> PDF</a> ·
+        <a class="btn-link" href="/proposals/{{ p.id }}/document.docx"><i data-lucide="file-text" style="width:13px;height:13px"></i> DOCX</a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><i data-lucide="shield-check" style="width:16px;height:16px;margin-right:6px"></i>Critical Verification Records</h3>
+  </div>
+  {% if cv_records %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>Verifier</th><th>Role</th><th>Decision</th><th>Comments</th><th>When</th></tr>
+      {% for cv in cv_records %}
+      <tr>
+        <td><strong>{{ cv.verifier_name }}</strong></td>
+        <td><span class="pill pill--muted">{{ cv.verifier_role }}</span></td>
+        <td>
+          {% if cv.decision == 'Pass' %}<span class="pill pill--approved">Pass</span>
+          {% elif cv.decision == 'Fail' %}<span class="pill pill--needs-revision">Fail</span>
+          {% else %}<span class="pill pill--muted">{{ cv.decision }}</span>{% endif %}
+        </td>
+        <td>{{ cv.comments or '—' }}</td>
+        <td class="muted">{{ cv.created_at }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="shield-check"></i>
+    <div class="empty-state-title">No Critical Verification records</div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><i data-lucide="sparkles" style="width:16px;height:16px;margin-right:6px"></i>AI Draft (latest version)</h3>
+  </div>
+  {% if latest_draft %}
+    <p class="muted">Version {{ latest_draft.version }} — {{ latest_draft.created_at }} — provider: {{ latest_draft.provider }}</p>
+    <div class="draft-render">{{ draft_html | safe }}</div>
+  {% else %}
+    <div class="empty-state">
+      <i data-lucide="file-text"></i>
+      <div class="empty-state-title">No draft yet</div>
+    </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Requirements &amp; Evidence</h3>
+  </div>
+  {% for r in rows %}
+  <div class="req-card" style="margin-bottom:16px">
+    <div class="req-head">
+      <span class="req-num">{{ loop.index }}</span>
+      <div>
+        <h3>{{ r.code }} — {{ r.question }}</h3>
+        <p class="muted">
+          <span class="pill pill--muted">{{ r.framework }}</span>
+          <span class="pill {% if r.requirement_type == 'Mandatory' %}pill--needs-revision{% else %}pill--muted{% endif %}">{{ r.requirement_type }}</span>
+          Status: <strong>{{ r.status }}</strong>
+        </p>
+      </div>
+    </div>
+    <p><strong>Answer:</strong><br>{{ r.answer or '(no answer)' }}</p>
+    {% if r.evidence %}
+    <p class="muted" style="margin:12px 0 6px"><strong>Evidence:</strong></p>
+    <div class="evidence-chips">
+      {% for e in r.evidence %}
+      <div class="evidence-chip">
+        {% if e.link_url %}
+          <i data-lucide="link"></i><a href="{{ e.link_url }}" target="_blank" rel="noopener">{{ (e.label or e.original_name or e.link_url)[:60] }}{% if (e.label or e.original_name or e.link_url)|length > 60 %}…{% endif %}</a>
+        {% elif e.stored_name %}
+          <i data-lucide="paperclip"></i><a href="/proposals/{{ p.id }}/evidence/{{ e.id }}">{{ e.label or e.original_name or e.stored_name }} (download)</a>
+        {% else %}
+          <i data-lucide="paperclip"></i>{{ e.label or e.original_name or '—' }}
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card card--amber-accent">
+  <div class="card-header">
+    <h3><i data-lucide="gavel" style="width:16px;height:16px;margin-right:6px"></i>Management Decision</h3>
+    <p class="muted">Director's final decision — after Critical Verification</p>
+  </div>
+  <form method="post" action="/proposals/{{ p.id }}/management-decision" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div style="grid-column:1/-1">
+      <label>Decision</label>
+      <select name="decision" required>
+        <option value="">-- choose --</option>
+        <option value="Approved">Approved — final; snapshot created; locked</option>
+        <option value="Rejected">Rejected — final; not editable</option>
+        <option value="Further Review">Further Review — return to employee for revision</option>
+      </select>
+    </div>
+    <div style="grid-column:1/-1">
+      <label>Comments</label>
+      <textarea name="comments" rows="4"></textarea>
+    </div>
+    <div style="grid-column:1/-1">
+      <button class="btn" type="submit"><i data-lucide="check"></i>Record Management Decision</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

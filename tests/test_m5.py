@@ -1,3 +1,4 @@
+import pytest
 """Milestone 5 tests — PDF and DOCX generation + verified snapshot."""
 import io
 import re
@@ -48,6 +49,38 @@ def fill_submit(c, pid):
     c.post(f"/proposals/{pid}/submit", data={"csrf_token": tok}, follow_redirects=False)
 
 
+
+def logout(client):
+    r = client.get("/login")
+    if "csrf_token" not in r.text:
+        return
+    tok = csrf_from(r.text)
+    client.post("/logout", data={"csrf_token": tok}, follow_redirects=False)
+
+
+def cv_pass(c, pid, reviewer="itdsm@companya.example", pw="DemoITD1!2026"):
+    login(c, reviewer, pw)
+    tok = csrf_from(c.get("/critical-verifications").text)
+    r = c.post(f"/proposals/{pid}/critical-verification",
+               data={"outcome": "Pass", "comments": "CV ok", "csrf_token": tok},
+               follow_redirects=False)
+    assert r.status_code == 303, f"CV Pass failed: {r.status_code} {r.text[:200]}"
+    logout(c)
+
+
+def director_approve(c, pid, decision="Approved", comment="Approved by Director"):
+    login(c, "director@companya.example", "DemoDir1!2026")
+    r = c.get(f"/proposals/{pid}/management-decision")
+    assert r.status_code == 200, f"MD detail page failed: {r.status_code} {r.text[:200]}"
+    tok = csrf_from(r.text)
+    r = c.post(f"/proposals/{pid}/management-decision",
+               data={"decision": decision, "comments": comment, "csrf_token": tok},
+               follow_redirects=False)
+    assert r.status_code == 303, f"MD {decision} failed: {r.status_code} {r.text[:200]}"
+    logout(c)
+
+
+
 def test_owner_can_download_draft_pdf_and_docx_with_not_verified_banner():
     with TestClient(app) as c:
         login(c, "employee1@companya.example", "DemoEmp1!2026")
@@ -71,25 +104,32 @@ def test_other_employee_gets_403_on_documents():
         assert c.get("/proposals/PRP-DEMO0001/document.docx").status_code == 403
 
 
-def test_verified_decision_creates_snapshot_and_verified_banner():
+def test_approved_decision_creates_snapshot_and_approved_banner():
     with TestClient(app) as c:
         login(c, "employee1@companya.example", "DemoEmp1!2026")
         fill_submit(c, "PRP-DEMO0001")
         _run_ai_for(c, "PRP-DEMO0001")
-        # supervisor records Verified
+        logout(c)
+        # Supervisor Verified → Pending Critical Verification
         login(c, "supervisor1@companya.example", "DemoSup1!2026")
         tok = csrf_from(c.get("/supervisor").text)
         r = c.post("/supervisor/proposals/PRP-DEMO0001/decision",
                    data={"decision": "Verified — Ready for Delivery", "comments": "Looks good", "csrf_token": tok},
                    follow_redirects=False)
         assert r.status_code == 303
+        logout(c)
+        # ITDSM CV Pass → Pending Management Decision
+        cv_pass(c, "PRP-DEMO0001")
+        # Director Approved → Approved + snapshot
+        director_approve(c, "PRP-DEMO0001")
+        # Check status + snapshot
         conn = get_db()
         st = conn.execute("SELECT status FROM proposals WHERE id='PRP-DEMO0001'").fetchone()["status"]
         snap = conn.execute("SELECT * FROM document_snapshots WHERE proposal_id='PRP-DEMO0001'").fetchone()
         conn.close()
-        assert st == "Verified"
-        assert snap is not None
-        # employee downloads: docx now shows HUMAN-VERIFIED PROPOSAL
+        assert st == "Approved", f"Expected Approved, got {st}"
+        assert snap is not None, "Expected snapshot on Approved"
+        # Employee downloads DOCX — banner shows HUMAN-VERIFIED PROPOSAL
         login(c, "employee1@companya.example", "DemoEmp1!2026")
         r = c.get("/proposals/PRP-DEMO0001/document.docx")
         txt = docx_text(r.content)
@@ -97,23 +137,21 @@ def test_verified_decision_creates_snapshot_and_verified_banner():
         assert "DRAFT — NOT VERIFIED" not in txt
 
 
-def test_verified_proposal_is_locked():
+
+def test_approved_proposal_is_locked():
     with TestClient(app) as c:
-        # employee fills + submits
         login(c, "employee1@companya.example", "DemoEmp1!2026")
+        # Fill all REQs + add evidence for each
         tok = csrf_from(c.get("/proposals/PRP-DEMO0001/edit").text)
         data = {"csrf_token": tok, "title": "Demo: Office Supplies Process Review"}
         for i in range(1, 11):
             data[f"ans_REQ-{i:02d}"] = f"Detailed test answer for REQ-{i:02d} covering problem, objective, resources and evidence clearly."
         c.post("/proposals/PRP-DEMO0001/edit", data=data, follow_redirects=False)
-        tok = csrf_from(c.get("/proposals/PRP-DEMO0001/edit").text)
-        # add evidence for every REQ before submitting (AI quality gate checks all)
         for i in range(1, 11):
             tok2 = csrf_from(c.get("/proposals/PRP-DEMO0001/edit").text)
             c.post("/proposals/PRP-DEMO0001/evidence",
                    data={"csrf_token": tok2, "req_code": f"REQ-{i:02d}", "link_url": f"https://example.org/ev{i:02d}"},
                    follow_redirects=False)
-        # also add one file evidence on REQ-01 (used later by delete test)
         tok = csrf_from(c.get("/proposals/PRP-DEMO0001/edit").text)
         c.post("/proposals/PRP-DEMO0001/evidence",
                data={"csrf_token": tok, "req_code": "REQ-01", "link_url": ""},
@@ -124,40 +162,37 @@ def test_verified_proposal_is_locked():
         conn = get_db()
         eid = conn.execute("SELECT id FROM evidence WHERE proposal_id='PRP-DEMO0001' AND kind='file' ORDER BY id DESC LIMIT 1").fetchone()["id"]
         conn.close()
-        # sign out employee
-        r = c.get("/proposals/PRP-DEMO0001/edit")
-        tok = csrf_from(r.text)
-        c.post("/logout", data={"csrf_token": tok}, follow_redirects=False)
-
-        # supervisor verifies
+        logout(c)
+        # Supervisor Verified
         login(c, "supervisor1@companya.example", "DemoSup1!2026")
         tok = csrf_from(c.get("/supervisor").text)
         r = c.post("/supervisor/proposals/PRP-DEMO0001/decision",
                    data={"decision": "Verified — Ready for Delivery", "comments": "ok", "csrf_token": tok},
                    follow_redirects=False)
         assert r.status_code == 303
-        # sign out supervisor
-        r = c.get("/supervisor")
-        tok = csrf_from(r.text)
-        c.post("/logout", data={"csrf_token": tok}, follow_redirects=False)
-
-        # employee tries to modify a Verified proposal -> all 409
+        logout(c)
+        # ITDSM CV Pass
+        cv_pass(c, "PRP-DEMO0001")
+        # Director Approved
+        director_approve(c, "PRP-DEMO0001")
+        # Employee tries to modify Approved proposal → all 409
         login(c, "employee1@companya.example", "DemoEmp1!2026")
         tok = csrf_from(c.get("/proposals/PRP-DEMO0001/edit").text)
         r = c.post("/proposals/PRP-DEMO0001/evidence",
                    data={"csrf_token": tok, "req_code": "REQ-02", "link_url": "https://example.org/x"},
                    follow_redirects=False)
-        assert r.status_code == 409, f"add evidence on Verified should be 409, got {r.status_code}"
+        assert r.status_code == 409, f"add evidence on Approved should be 409, got {r.status_code}"
         r = c.post(f"/proposals/PRP-DEMO0001/evidence/{eid}/delete", data={"csrf_token": tok}, follow_redirects=False)
-        assert r.status_code == 409, f"delete evidence on Verified should be 409, got {r.status_code}"
+        assert r.status_code == 409, f"delete evidence on Approved should be 409, got {r.status_code}"
         r = c.post("/employee/proposals/PRP-DEMO0001/delete", data={"csrf_token": tok}, follow_redirects=False)
-        assert r.status_code == 409, f"delete proposal on Verified should be 409, got {r.status_code}"
+        assert r.status_code == 409, f"delete proposal on Approved should be 409, got {r.status_code}"
+
 
 
 def test_verification_summary_text():
     from app.services.documents import verification_summary
     data = {
-        "p": {"id": "PRP-X", "title": "Test", "status": "Verified", "display_name": "Alex Tan"},
+        "p": {"id": "PRP-X", "title": "Test", "status": "Approved", "display_name": "Alex Tan"},
         "answers": {
             "REQ-01": "The office network is slow. It causes delays.",
             "REQ-02": "Improve network stability within 12 weeks.",
@@ -179,21 +214,22 @@ def test_verification_summary_text():
     text2 = verification_summary(data)
     assert "human-verified proposal for management consideration" not in text2
 
-def test_verified_proposal_ai_result_page_returns_200():
-    """Regression: /proposals/{id}/ai-result 500'd for Verified proposals because
-    the DB connection was closed before verification_summary(_collect(conn, ...))."""
+def test_approved_proposal_ai_result_page_returns_200():
     with TestClient(app) as c:
         login(c, "employee1@companya.example", "DemoEmp1!2026")
         fill_submit(c, "PRP-DEMO0001")
         _run_ai_for(c, "PRP-DEMO0001")
+        logout(c)
         login(c, "supervisor1@companya.example", "DemoSup1!2026")
         tok = csrf_from(c.get("/supervisor").text)
         r = c.post("/supervisor/proposals/PRP-DEMO0001/decision",
                    data={"decision": "Verified — Ready for Delivery", "comments": "Looks good", "csrf_token": tok},
                    follow_redirects=False)
         assert r.status_code == 303
+        logout(c)
+        cv_pass(c, "PRP-DEMO0001")
+        director_approve(c, "PRP-DEMO0001")
         login(c, "employee1@companya.example", "DemoEmp1!2026")
         r = c.get("/proposals/PRP-DEMO0001/ai-result")
         assert r.status_code == 200, r.text[:500]
-        # summary should be rendered for a Verified proposal
         assert "Verification summary" in r.text or "VERIFIED" in r.text

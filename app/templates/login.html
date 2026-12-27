@@ -1,26 +1,47 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="card" style="max-width:440px;margin:48px auto;padding:28px">
-  <h1 style="margin-bottom:4px">Sign in</h1>
-  <p class="muted" style="margin-top:0">Company A — Management Proposal Ecosystem <br>(training project)</p>
-  {% if error %}<p class="pill-red">{{ error }}</p>{% endif %}
-  <form method="post" action="/login">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="email">Email</label>
-    <input id="email" type="email" name="email" required autocomplete="username" placeholder="name@companya.example">
-    <label for="password">Password</label>
-    <input id="password" type="password" name="password" required autocomplete="current-password">
-    <button class="btn" type="submit" style="width:100%;justify-content:center;margin-top:6px">Sign in</button>
-  </form>
-  <hr>
-  <details>
-    <summary class="muted" style="cursor:pointer">Demo accounts (fictional, local testing only)</summary>
-    <p class="muted" style="margin-top:8px">
-      Employee 1: <code>employee1@companya.example</code> / <code>DemoEmp1!2026</code><br>
-      Employee 2: <code>employee2@companya.example</code> / <code>DemoEmp2!2026</code><br>
-      Supervisor: <code>supervisor1@companya.example</code> / <code>DemoSup1!2026</code><br>
-      Admin: <code>admin@companya.example</code> / <code>DemoAdmin!2026</code>
-    </p>
-  </details>
+<div class="login-shell">
+  <div class="login-panel login-panel--brand">
+    <div class="login-brand-mark">M</div>
+    <h1 class="login-brand-title">Company A</h1>
+    <p class="login-brand-sub">Management Proposal Ecosystem</p>
+    <p class="login-brand-tag">A structured proposal workflow — drafting, critique, verification, and management decision — built on the KFA framework.</p>
+    <div class="login-brand-meta">
+      <span class="brand-tag">v0.4</span>
+      <span class="muted" style="color:rgba(255,255,255,.6);font-size:12px">Training project — Company A is fictional</span>
+    </div>
+  </div>
+  <div class="login-panel login-panel--form">
+    <div class="login-form-card">
+      <h2 class="login-form-title">Sign in</h2>
+      <p class="login-form-sub">Use your Company A credentials to continue.</p>
+      {% if error %}<div class="flash flash--error" role="alert" style="margin-top:12px">{{ error }}</div>{% endif %}
+      <form method="post" action="/login" class="login-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="email">Email</label>
+        <div class="input-with-icon">
+          <i data-lucide="mail"></i>
+          <input id="email" type="email" name="email" required autocomplete="username" placeholder="name@companya.example">
+        </div>
+        <label for="password">Password</label>
+        <div class="input-with-icon">
+          <i data-lucide="lock"></i>
+          <input id="password" type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+        </div>
+        <button class="btn login-submit" type="submit">Sign in</button>
+      </form>
+      <details class="login-demo-details">
+        <summary>Demo accounts</summary>
+        <div class="login-demo-list">
+          <div><strong>Employee 1:</strong> <code>employee1@companya.example</code> / <code>DemoEmp1!2026</code></div>
+          <div><strong>Employee 2:</strong> <code>employee2@companya.example</code> / <code>DemoEmp2!2026</code></div>
+          <div><strong>Supervisor:</strong> <code>supervisor1@companya.example</code> / <code>DemoSup1!2026</code></div>
+          <div><strong>Admin:</strong> <code>admin@companya.example</code> / <code>DemoAdmin!2026</code></div>
+          <div><strong>Director:</strong> <code>director@companya.example</code> / <code>DemoDir1!2026</code></div>
+          <div><strong>ITDSM:</strong> <code>itdsm@companya.example</code> / <code>DemoITD1!2026</code></div>
+        </div>
+      </details>
+    </div>
+  </div>
 </div>
 {% endblock %}

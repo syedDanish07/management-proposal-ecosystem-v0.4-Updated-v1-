@@ -21,6 +21,8 @@ DEMO_USERS = [
     ("employee2@companya.example", "Bella Wong", "Finance", "employee", "DemoEmp2!2026"),
     ("supervisor1@companya.example", "Chris Lim", "Management", "supervisor", "DemoSup1!2026"),
     ("admin@companya.example", "Dana Ali", "IT", "admin", "DemoAdmin!2026"),
+    ("director@companya.example", "Elena Rahman", "Management", "director", "DemoDir1!2026"),
+    ("itdsm@companya.example", "Farid Hassan", "ITDSM", "itdsm", "DemoITD1!2026"),
 ]
 
 REQUIREMENTS = [
@@ -37,6 +39,24 @@ REQUIREMENTS = [
 ]
 
 
+CATEGORIES = [
+    ("Business", "business"),
+    ("Investment", "investment"),
+    ("Finance and Accounting", "finance_accounting"),
+    ("Information Technology", "information_technology"),
+    ("Education", "education"),
+    ("Human Resources", "human_resources"),
+    ("Infrastructure and Facilities", "infrastructure_facilities"),
+    ("Administration", "administration"),
+    ("Research and Development", "research_development"),
+    ("Community and Social Development", "community_social_development"),
+    ("Procurement", "procurement"),
+    ("Governance and Risk", "governance_risk"),
+]
+
+KFA_TYPES = ("Legislation and Policy", "Procedures and Internal Processes")
+
+
 def seed_system(conn):
     """Always seeded — requirement definitions, methodology note, skill-file hashes."""
     for code, fw, q, rt in REQUIREMENTS:
@@ -44,12 +64,17 @@ def seed_system(conn):
             "INSERT OR IGNORE INTO requirement_definitions (code, framework, question, requirement_type) VALUES (?,?,?,?)",
             (code, fw, q, rt),
         )
+    for name, slug in CATEGORIES:
+        conn.execute(
+            "INSERT OR IGNORE INTO categories (name, slug, description, is_official, is_active, created_at) VALUES (?,?,?,?,?,?)",
+            (name, slug, "", 0, 1, utcnow()),
+        )
     if not conn.execute("SELECT id FROM methodology_notes WHERE topic = ?", ("FPPT_DISCREPANCY",)).fetchone():
         conn.execute(
             "INSERT INTO methodology_notes (topic, note) VALUES (?,?)",
             ("FPPT_DISCREPANCY",
-             "Governing system definition: FPPT has 5 components (Financial, Political, Physical readiness, Time, Testing). "
-             "Original Skill Files describe 4 components and place Testing under OSIT. Originals preserved unchanged."),
+             "Governing system definition: FPPT has 4 components (Financial, Political, Physical, Time). "
+             "Testing belongs under OSIT (Objective, Strategy, Implementation, Testing)."),
         )
     for p in sorted(settings.SKILL_FILES_DIR.glob("*.md")):
         conn.execute(

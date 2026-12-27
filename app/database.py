@@ -207,6 +207,58 @@ CREATE TABLE IF NOT EXISTS document_snapshots (
     created_at TEXT NOT NULL
 );
 
+
+CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT UNIQUE NOT NULL,
+    slug TEXT UNIQUE NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    is_official INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS category_references (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    provenance TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS critical_verifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,
+    verifier_id INTEGER NOT NULL REFERENCES users(id),
+    verifier_role TEXT NOT NULL CHECK(verifier_role IN ('director','itdsm','admin')),
+    decision TEXT NOT NULL,
+    comments TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS management_decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,
+    director_id INTEGER NOT NULL REFERENCES users(id),
+    decision TEXT NOT NULL CHECK(decision IN ('Approved','Rejected','Further Review')),
+    comments TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS template_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    template_key TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    version_label TEXT NOT NULL,
+    content TEXT NOT NULL,
+    binary_path TEXT,
+    is_active INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    created_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -219,5 +271,52 @@ def init_db():
     vr_cols = [r["name"] for r in conn.execute("PRAGMA table_info(verification_reports)").fetchall()]
     if "superseded" not in vr_cols:
         conn.execute("ALTER TABLE verification_reports ADD COLUMN superseded INTEGER NOT NULL DEFAULT 0")
+
+    # --- Phase 1: proposals.category_id + kfa_type ---
+    p_cols = [r["name"] for r in conn.execute("PRAGMA table_info(proposals)").fetchall()]
+    if "category_id" not in p_cols:
+        conn.execute("ALTER TABLE proposals ADD COLUMN category_id INTEGER")
+    if "kfa_type" not in p_cols:
+        conn.execute("ALTER TABLE proposals ADD COLUMN kfa_type TEXT")
+
+    # --- Phase 4.11: critical_verifications.verifier_role — allow admin too (rebuild table if old constraint) ---
+    cv_sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='critical_verifications'").fetchone()
+    if cv_sql and "'admin'" not in (cv_sql["sql"] or ""):
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute(
+            "CREATE TABLE critical_verifications_new ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,"
+            "verifier_id INTEGER NOT NULL REFERENCES users(id),"
+            "verifier_role TEXT NOT NULL CHECK(verifier_role IN ('director','itdsm','admin')),"
+            "decision TEXT NOT NULL,"
+            "comments TEXT NOT NULL DEFAULT '',"
+            "created_at TEXT NOT NULL"
+            ")"
+        )
+        conn.execute("INSERT INTO critical_verifications_new SELECT * FROM critical_verifications")
+        conn.execute("DROP TABLE critical_verifications")
+        conn.execute("ALTER TABLE critical_verifications_new RENAME TO critical_verifications")
+        conn.execute("PRAGMA foreign_keys=ON")
+
+    # --- Phase 1: users.role — add director + itdsm (rebuild users table) ---
+    role_sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+    if role_sql and "'director'" not in (role_sql["sql"] or ""):
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute(
+            "CREATE TABLE users_new ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "email TEXT UNIQUE NOT NULL,"
+            "display_name TEXT NOT NULL,"
+            "department TEXT NOT NULL,"
+            "role TEXT NOT NULL CHECK(role IN ('employee','supervisor','admin','director','itdsm'))," 
+            "password_hash TEXT NOT NULL,"
+            "active INTEGER NOT NULL DEFAULT 1"
+            ")"
+        )
+        conn.execute("INSERT INTO users_new SELECT id,email,display_name,department,role,password_hash,active FROM users")
+        conn.execute("DROP TABLE users")
+        conn.execute("ALTER TABLE users_new RENAME TO users")
+        conn.execute("PRAGMA foreign_keys=ON")
     conn.commit()
     return conn

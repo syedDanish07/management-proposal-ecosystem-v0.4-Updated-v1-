@@ -44,7 +44,7 @@ def _collect(conn, proposal_id):
 
 
 def _status_banner(p):
-    if p["status"] == "Verified":
+    if p["status"] == "Approved":
         return "HUMAN-VERIFIED PROPOSAL — for management consideration (not an authorisation to spend or implement)"
     return f"DRAFT — NOT VERIFIED (current status: {p['status']})"
 
@@ -98,7 +98,7 @@ def _build_lines(data):
     yield ("p", f"Author: {p['display_name']} ({p['email']})")
     yield ("p", f"Department: {p['owner_dept']}")
     yield ("p", f"Generated: {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
-    if p.get("status") == "Verified":
+    if p.get("status") == "Approved":
         yield ("h2", "Verification summary")
         yield ("p", verification_summary(data))
     yield ("h2", "Proposal content (REQ-01–REQ-10)")
@@ -238,7 +238,7 @@ def verification_summary(data) -> str:
     if success:
         parts.append(f"Success will be measured by: {success}")
 
-    if p.get("status") == "Verified":
+    if p.get("status") == "Approved":
         parts.append("This is a human-verified proposal for management consideration — not an authorisation to spend or implement.")
 
     return " ".join(parts)

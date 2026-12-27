@@ -62,5 +62,9 @@ def require_role(user, roles):
 
 def check_csrf(request: Request, form_token: str):
     sess = read_session(request)
-    if not sess or not form_token or not hmac.compare_digest(sess.get("csrf", ""), form_token):
+    if not sess:
+        # No valid session — treat as expired. Redirect to login instead of a confusing 403.
+        raise HTTPException(status_code=303, headers={"Location": "/login?reason=session_expired"})
+    if not form_token or not hmac.compare_digest(sess.get("csrf", ""), form_token):
+        # Session is valid but the token doesn't match — a real CSRF issue.
         raise HTTPException(status_code=403, detail="Invalid CSRF token")

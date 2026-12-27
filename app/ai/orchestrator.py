@@ -35,6 +35,47 @@ def _quality_findings(conn, proposal_id, answers):
     return findings
 
 
+DEFAULT_TEMPLATE_KEY = "primary_7section_en"
+
+
+def _load_category_context(conn, category_id) -> str:
+    """Load all reference material for the proposal's category, concatenated.
+    Empty string if no category or no references.
+    """
+    if not category_id:
+        return ""
+    try:
+        rows = conn.execute(
+            "SELECT title, provenance, content FROM category_references WHERE category_id=? ORDER BY id",
+            (category_id,),
+        ).fetchall()
+    except Exception:
+        return ""
+    if not rows:
+        return ""
+    parts = []
+    for r in rows:
+        header = f"### Reference: {r['title']}"
+        if r["provenance"]:
+            header += f" (provenance: {r['provenance']})"
+        parts.append(header + "\n" + (r["content"] or ""))
+    return "\n\n".join(parts)
+
+
+def _load_active_template(conn, template_key: str = DEFAULT_TEMPLATE_KEY) -> str:
+    """Return the content of the active template for template_key, or "" if none."""
+    try:
+        row = conn.execute(
+            "SELECT content FROM template_files WHERE template_key=? AND is_active=1 ORDER BY id DESC LIMIT 1",
+            (template_key,),
+        ).fetchone()
+    except Exception:
+        return ""
+    if row and row["content"]:
+        return row["content"]
+    return ""
+
+
 def get_provider():
     # To connect a real provider later, return it here — no other changes needed.
     return SimulatedProvider()
@@ -50,7 +91,9 @@ def run_pipeline(conn, proposal_id: str) -> dict:
     ).fetchall()}
     inputs = {"title": p["title"], **answers}
 
-    draft = provider.generate_draft(inputs, texts["management_proposal_v0_1.md"])
+    template_text = _load_active_template(conn)
+    category_context = _load_category_context(conn, p["category_id"] if "category_id" in p.keys() else None)
+    draft = provider.generate_draft(inputs, texts["management_proposal_v0_1.md"], template_text, category_context)
     findings = provider.critique(draft, p["title"], texts["critique_skill_file_v0_1.md"])
     findings = findings + _quality_findings(conn, proposal_id, answers)
     report = provider.verify_and_format(draft, findings, texts["formatting_verification_skill_file_v0_1.md"])

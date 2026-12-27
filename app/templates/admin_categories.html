@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Categories</h1>
+    <p class="muted">Proposal categories — add, edit, activate or deactivate</p>
+  </div>
+  <a class="btn btn-secondary" href="/admin"><i data-lucide="arrow-left"></i>Back to admin</a>
+</div>
+
+<div class="callout">
+  <i data-lucide="info" class="callout-icon"></i>
+  <div>12 provisional categories seeded. Admin can add more, edit names/descriptions, or deactivate.</div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><i data-lucide="plus" style="width:16px;height:16px;margin-right:6px"></i>Add a new category</h3>
+  </div>
+  <form method="post" action="/admin/categories" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div><label>Name</label><input name="name" required placeholder="e.g. Data Governance"></div>
+    <div><label>Description</label><input name="description" placeholder="optional"></div>
+    <div style="grid-column:1/-1"><button class="btn" type="submit"><i data-lucide="check"></i>Add category</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>All categories</h3>
+  </div>
+  {% if categories %}
+  <div class="table-wrap">
+    <table>
+      <tr>
+        <th>ID</th><th>Name</th><th>Slug</th><th>Description</th><th>Active</th><th>Proposals</th><th></th>
+      </tr>
+      {% for c in categories %}
+      <tr>
+        <td><code style="font-family:var(--font-mono);font-size:11px">{{ c.id }}</code></td>
+        <td>
+          <form method="post" action="/admin/categories/{{ c.id }}/edit" class="inline-edit">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input name="name" value="{{ c.name }}" style="width:180px">
+            <input name="description" value="{{ c.description }}" placeholder="description" style="width:220px">
+            <button class="btn-link" type="submit">Save</button>
+          </form>
+        </td>
+        <td style="font-family:var(--font-mono);font-size:11px" class="muted">{{ c.slug }}</td>
+        <td>{{ c.description or '—' }}</td>
+        <td>{% if c.is_active %}<span class="pill pill--approved">Yes</span>{% else %}<span class="pill pill--muted">No</span>{% endif %}</td>
+        <td><strong>{{ c.proposal_count }}</strong></td>
+        <td style="white-space:nowrap">
+          <form method="post" action="/admin/categories/{{ c.id }}/toggle" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn-link" type="submit">{% if c.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+          </form>
+          <a href="/admin/categories/{{ c.id }}/reference" class="action-link" style="margin-left:8px">Reference →</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="tags"></i>
+    <div class="empty-state-title">No categories yet</div>
+    <div class="empty-state-hint">Add one above.</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

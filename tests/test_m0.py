@@ -128,7 +128,7 @@ def test_fppt_five_component_note_and_kb_separate():
         note = conn.execute("SELECT note FROM methodology_notes WHERE topic='FPPT_DISCREPANCY'").fetchone()
         conn.close()
         assert note
-        assert "Financial, Political, Physical readiness, Time, Testing" in note["note"]
+        assert "Financial, Political, Physical, Time" in note["note"]
         assert settings.KNOWLEDGE_BASE_DIR != settings.SKILL_FILES_DIR
 
 
@@ -144,7 +144,7 @@ def test_delete_proposal_soft_delete_owner_only():
         # Employee 1 creates a new draft, then soft-deletes it
         login(c, "employee1@companya.example", "DemoEmp1!2026")
         tok = csrf_from(c.get("/employee").text)
-        r = c.post("/employee/proposals", data={"title": "Typo Draft To Delete", "csrf_token": tok}, follow_redirects=False)
+        r = c.post("/employee/proposals", data={"title": "Typo Draft To Delete", "category_id": 1, "csrf_token": tok}, follow_redirects=False)
         assert r.status_code == 303
         page = c.get("/employee").text
         import re as _re

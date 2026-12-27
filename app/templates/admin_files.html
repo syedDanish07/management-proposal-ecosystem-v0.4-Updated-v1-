@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Template Files</h1>
+    <p class="muted">Report templates for Skill 01 output — versioned per key</p>
+  </div>
+  <a class="btn btn-secondary" href="/admin"><i data-lucide="arrow-left"></i>Back to admin</a>
+</div>
+
+<div class="callout">
+  <i data-lucide="info" class="callout-icon"></i>
+  <div>Report templates for Skill 01 output. Templates are versioned; only the active version per key is used. Old versions are kept for rollback.</div>
+</div>
+
+<div class="card card--amber-accent">
+  <div class="card-header">
+    <h3><i data-lucide="upload" style="width:16px;height:16px;margin-right:6px"></i>Upload a template file</h3>
+  </div>
+  <form method="post" action="/admin/files/upload" enctype="multipart/form-data" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div><label>Template key</label>
+      <select name="template_key" required>
+        <option value="">-- select --</option>
+        <option value="primary_7section_en">primary_7section_en (7-section STIU/UTP)</option>
+        <option value="alternate_8section_en">alternate_8section_en (8-section English)</option>
+        <option value="alternate_8section_ms">alternate_8section_ms (8-section Malay)</option>
+        <option value="progress_ag_ms">progress_ag_ms (7-part A–G)</option>
+      </select>
+    </div>
+    <div><label>Version label</label><input name="version_label" required placeholder="e.g. v1"></div>
+    <div><label>Change note</label><input name="note" placeholder="optional"></div>
+    <div><label>File (.docx, .md, .txt, .pdf)</label><input type="file" name="file" required></div>
+    <div style="grid-column:1/-1">
+      <p class="muted" style="margin:0 0 12px">Uploaded files auto-activate. Previous versions of the same key are kept (inactive).</p>
+      <button class="btn" type="submit"><i data-lucide="check"></i>Upload</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Uploaded templates</h3>
+  </div>
+  {% if templates %}
+  <div class="table-wrap">
+    <table>
+      <tr>
+        <th>Template Key</th><th>Filename</th><th>Version</th><th>Active</th><th>Note</th><th>By</th><th>When</th>
+      </tr>
+      {% for t in templates %}
+      <tr>
+        <td><span class="pill pill--muted">{{ t.template_key }}</span></td>
+        <td><strong>{{ t.filename }}</strong></td>
+        <td>{{ t.version_label }}</td>
+        <td>{% if t.is_active %}<span class="pill pill--approved">Yes</span>{% else %}<span class="pill pill--muted">No</span>{% endif %}</td>
+        <td>{{ t.note or '' }}</td>
+        <td>{{ t.created_by_name or '—' }}</td>
+        <td class="muted">{{ t.created_at }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="file-text"></i>
+    <div class="empty-state-title">No templates uploaded yet</div>
+    <div class="empty-state-hint">Upload a template above to get started.</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

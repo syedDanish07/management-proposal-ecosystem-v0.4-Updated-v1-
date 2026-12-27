@@ -1,99 +1,185 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Edit Proposal {{ p.id }}</h1>
-<div class="card" style="background:#eff6ff;border-color:#93c5fd">
-  <strong>What to do next:</strong>
-  answer all 10 questions (Mandatory ones must be filled). Add evidence if you have it. Then click <em>Submit for review</em>, and after submitting click <em>Run AI processing</em>.
-  <a href="/help">Need help?</a>
+<div class="page-header">
+  <div>
+    <h1>{{ p.title }}</h1>
+    <p class="muted">
+      <code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code>
+      {% if p.category_id and categories %}
+        · {% for c in categories %}{% if c.id == p.category_id %}<span class="pill pill--muted">{{ c.name }}</span>{% endif %}{% endfor %}
+      {% endif %}
+    </p>
+  </div>
+  <div>
+    <span class="pill {{ p.status | status_pill_class }}">{{ p.status | status_label }}</span>
+  </div>
 </div>
+
+{# Workflow stepper #}
+{% set st = p.status %}
+{% set step_map = {
+  'Draft': 1, 'Needs Revision': 1, 'Clarification Required': 1, 'Further Review': 1,
+  'Submitted': 2, 'Pending Critical Verification': 3, 'Pending Management Decision': 4,
+  'Approved': 5, 'Rejected': 5
+} %}
+{% set current = step_map.get(st, 1) %}
+<div class="stepper" aria-label="Workflow progress">
+  <div class="stepper-step {% if current >= 1 %}stepper-step--done{% endif %} {% if current == 1 %}stepper-step--current{% endif %}">
+    <span class="stepper-dot">1</span><span class="stepper-label">Draft</span>
+  </div>
+  <div class="stepper-line {% if current >= 2 %}stepper-line--done{% endif %}"></div>
+  <div class="stepper-step {% if current >= 2 %}stepper-step--done{% endif %} {% if current == 2 %}stepper-step--current{% endif %}">
+    <span class="stepper-dot">2</span><span class="stepper-label">Submitted</span>
+  </div>
+  <div class="stepper-line {% if current >= 3 %}stepper-line--done{% endif %}"></div>
+  <div class="stepper-step {% if current >= 3 %}stepper-step--done{% endif %} {% if current == 3 %}stepper-step--current{% endif %}">
+    <span class="stepper-dot">3</span><span class="stepper-label">Under Review</span>
+  </div>
+  <div class="stepper-line {% if current >= 4 %}stepper-line--done{% endif %}"></div>
+  <div class="stepper-step {% if current >= 4 %}stepper-step--done{% endif %} {% if current == 4 %}stepper-step--current{% endif %}">
+    <span class="stepper-dot">4</span><span class="stepper-label">Management</span>
+  </div>
+  <div class="stepper-line {% if current >= 5 %}stepper-line--done{% endif %}"></div>
+  <div class="stepper-step {% if current >= 5 %}stepper-step--done{% endif %} {% if current == 5 %}stepper-step--current{% endif %} {% if st == 'Rejected' %}stepper-step--rejected{% endif %}">
+    <span class="stepper-dot">5</span><span class="stepper-label">{% if st == 'Rejected' %}Rejected{% else %}Approved{% endif %}</span>
+  </div>
+</div>
+
+<div class="callout">
+  <i data-lucide="lightbulb" class="callout-icon"></i>
+  <div><strong>What to do next:</strong> answer all 10 questions (Mandatory ones must be filled). Add evidence if you have it. Then click <em>Submit for review</em>, and after submitting click <em>Run AI processing</em>. <a href="/help">Need help?</a></div>
+</div>
+
 {% if p.status in ['Draft', 'Needs Revision', 'Clarification Required'] %}
-<form method="post" action="/proposals/{{ p.id }}/submit" style="margin-bottom:12px" data-confirm="Submit this proposal for supervisor review? You will not be able to edit it while it is under review.">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <button class="btn" type="submit">Submit for review</button>
-  <span class="muted" style="margin-left:8px">Current status: {{ p.status }}</span>
-</form>
+<div class="action-bar">
+  <form method="post" action="/proposals/{{ p.id }}/submit" data-confirm="Submit this proposal for supervisor review? You will not be able to edit it while it is under review.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn" type="submit"><i data-lucide="send"></i>Submit for review</button>
+  </form>
+  <span class="muted">Current status: {{ p.status | status_label }}</span>
+</div>
 {% else %}
-<p class="muted">Status: <strong>{{ p.status }}</strong> — editing is locked.</p>
-{% if p.status == 'Submitted' %}
-<form method="post" action="/proposals/{{ p.id }}/run-ai" style="margin-top:8px" data-confirm="Run SIMULATED AI processing on this proposal?">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <button class="btn" type="submit">Run AI processing (SIMULATED)</button>
-</form>
+<div class="action-bar">
+  <span class="muted">Status: <strong>{{ p.status | status_label }}</strong> — editing is locked.</span>
+  {% if p.status == 'Submitted' %}
+  <form method="post" action="/proposals/{{ p.id }}/run-ai" data-confirm="Run SIMULATED AI processing on this proposal?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn" type="submit"><i data-lucide="sparkles"></i>Run AI processing (SIMULATED)</button>
+  </form>
+  {% endif %}
+  <a href="/proposals/{{ p.id }}/ai-result" class="btn btn-secondary"><i data-lucide="file-text"></i>View AI result</a>
+</div>
 {% endif %}
-<p style="margin-top:8px"><a href="/proposals/{{ p.id }}/ai-result">View AI processing result</a></p>
-{% endif %}
-{% if request.query_params.get('saved') %}<div class="flash">Saved.</div>{% endif %}
+
+{% if request.query_params.get('saved') %}<div class="flash" role="status">Saved.</div>{% endif %}
 {% if request.query_params.get('error') == 'missing' %}
-<div class="card" style="border-color:#fca5a5;background:#fef2f2">
-  <strong class="pill-red">Cannot submit yet.</strong>
-  Complete the mandatory requirements first:
+<div class="flash flash--error" role="alert">
+  <strong>Cannot submit yet.</strong> Complete the mandatory requirements first:
   <strong>{{ request.query_params.get('codes','').replace(',', ', ') }}</strong>
 </div>
 {% endif %}
+
 {% set total = rows|length %}
 {% set answered = rows|selectattr('answer')|list|length %}
 {% set with_ev = rows|selectattr('evidence')|list|length %}
 {% set missing = [] %}
 {% for r in rows %}{% if r.requirement_type == 'Mandatory' and not r.answer %}{% set _ = missing.append(r.code) %}{% endif %}{% endfor %}
+
 <div class="summary-strip">
-  <div class="stat"><span>Answered</span><b>{{ answered }} / {{ total }}</b></div>
-  <div class="stat"><span>With evidence</span><b>{{ with_ev }}</b></div>
+  <div class="stat"><span>Answered</span><b data-count="{{ answered }}">{{ answered }}</b> <small class="muted" style="font-size:12px;font-weight:400">/ {{ total }}</small></div>
+  <div class="stat"><span>With evidence</span><b data-count="{{ with_ev }}">{{ with_ev }}</b></div>
   <div class="stat"><span>Missing mandatory</span><b class="{% if missing %}pill-red{% else %}pill-green{% endif %}">{{ missing|length }}</b></div>
   <div class="stat"><span>Can submit?</span>
     {% if p.status in ['Draft','Needs Revision','Clarification Required'] %}
-      {% if missing %}<b class="pill-red">No — {{ missing|join(', ') }}</b>{% else %}<b class="pill-green">Yes</b>{% endif %}
-    {% else %}<b class="muted">Locked ({{ p.status }})</b>{% endif %}
+      {% if missing %}<b class="pill-red">No</b>{% else %}<b class="pill-green">Yes</b>{% endif %}
+    {% else %}<b class="muted">Locked</b>{% endif %}
   </div>
 </div>
+
+<div class="progress-wrap">
+  <div class="progress">
+    <div class="progress-bar" style="width: {{ (answered * 100 / total)|round(0)|int if total else 0 }}%"></div>
+  </div>
+  <span class="muted" style="font-size:12px">{{ answered }} of {{ total }} answered</span>
+</div>
+
 <form method="post" action="/proposals/{{ p.id }}/edit">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="card">
-    <label for="title">Proposal title</label>
+    <label for="title">Proposal title <span class="req">*</span></label>
     <input id="title" name="title" value="{{ p.title }}" required>
+    <label for="category_id" style="margin-top:12px">Proposal category</label>
+    <select id="category_id" name="category_id">
+      <option value="">-- no change --</option>
+      {% for c in categories %}
+      <option value="{{ c.id }}" {% if p.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
   </div>
   {% for r in rows %}
-  <div class="card">
-    <h3>{{ r.code }} — {{ r.question }}</h3>
-    <p class="muted">{{ r.framework }} · {{ r.requirement_type }} · Status: <strong>{{ r.status }}</strong></p>
+  <div class="card req-card">
+    <div class="req-head">
+      <span class="req-num">{{ loop.index }}</span>
+      <div>
+        <h3>{{ r.code }} — {{ r.question }} <span class="help-tip" data-tip="{% if r.code == 'REQ-01' %}Explain how this supports our long-term goals or department strategy.{% elif r.code == 'REQ-02' %}List the main problem or bottleneck you are trying to solve.{% elif r.code == 'REQ-03' %}What exactly will be built, changed, or bought?{% elif r.code == 'REQ-04' %}Who will use it, and how does it help them day-to-day?{% elif r.code == 'REQ-05' %}Roughly how much will it cost (budget) and when will it be finished?{% elif r.code == 'REQ-06' %}What risks could cause this to fail, and how do we mitigate them?{% elif r.code == 'REQ-07' %}Which KPIs or numbers will prove this was successful?{% elif r.code == 'REQ-08' %}What are the next steps once approved?{% elif r.code == 'REQ-09' %}Does this need help from other teams or IT?{% elif r.code == 'REQ-10' %}Any extra background or notes?{% else %}Provide a clear, simple answer for this requirement.{% endif %}">?</span></h3>
+        <p class="muted">
+          <span class="pill pill--muted">{{ r.framework }}</span>
+          <span class="pill {% if r.requirement_type == 'Mandatory' %}pill--needs-revision{% else %}pill--muted{% endif %}">{{ r.requirement_type }}</span>
+          Status: <strong>{{ r.status }}</strong>
+        </p>
+      </div>
+    </div>
     <label>Your answer</label>
-    <textarea name="ans_{{ r.code }}" rows="4">{{ r.answer }}</textarea>
+    <textarea name="ans_{{ r.code }}" rows="6" placeholder="Write your answer here…">{{ r.answer }}</textarea>
     {% if r.evidence %}
-    <p class="muted"><strong>Evidence:</strong></p>
-    <ul>
+    <p class="muted" style="margin:12px 0 6px"><strong>Evidence:</strong></p>
+    <div class="evidence-chips">
       {% for e in r.evidence %}
-      <li>{% if e.kind == "file" %}<a href="/proposals/{{ p.id }}/evidence/{{ e.id }}">{{ e.label or e.original_name }}</a>{% else %}{{ e.link_url }}{% endif %}
+      <div class="evidence-chip">
+        {% if e.kind == "file" %}
+          <i data-lucide="paperclip"></i><a href="/proposals/{{ p.id }}/evidence/{{ e.id }}">{{ e.label or e.original_name }}</a>
+        {% else %}
+          <i data-lucide="link"></i><a href="{{ e.link_url }}" target="_blank" rel="noopener">{{ e.link_url[:60] }}{% if e.link_url|length > 60 %}…{% endif %}</a>
+        {% endif %}
         <form method="post" action="/proposals/{{ p.id }}/evidence/{{ e.id }}/delete" style="display:inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button class="btn-link" type="submit" style="color:#991b1b">remove</button>
+          <button class="chip-remove" type="submit" aria-label="Remove evidence"><i data-lucide="x"></i></button>
         </form>
-      </li>
+      </div>
       {% endfor %}
-    </ul>
+    </div>
     {% endif %}
   </div>
   {% endfor %}
-  <button class="btn" type="submit">Save answers</button>
+  <div class="action-bar action-bar--bottom">
+    <button class="btn" type="submit"><i data-lucide="save"></i>Save answers</button>
+  </div>
 </form>
 
 <div class="card">
-  <h3>Add evidence</h3>
-  <form method="post" action="/proposals/{{ p.id }}/evidence" enctype="multipart/form-data" class="row">
+  <div class="card-header">
+    <h3>Add evidence</h3>
+    <p class="muted">Attach a file or paste a link to support any requirement.</p>
+  </div>
+  <form method="post" action="/proposals/{{ p.id }}/evidence" enctype="multipart/form-data" class="form-grid form-grid--3">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div>
+    <div class="form-field">
       <label>Requirement</label>
       <select name="req_code">
         {% for r in rows %}<option value="{{ r.code }}">{{ r.code }}</option>{% endfor %}
       </select>
     </div>
-    <div>
+    <div class="form-field">
       <label>File (optional)</label>
       <input type="file" name="file">
     </div>
-    <div>
+    <div class="form-field">
       <label>Link (optional)</label>
       <input name="link_url" placeholder="https://...">
     </div>
-    <button class="btn" type="submit">Add evidence</button>
+    <div class="form-actions">
+      <button class="btn" type="submit"><i data-lucide="plus"></i>Add evidence</button>
+    </div>
   </form>
 </div>
 {% endblock %}

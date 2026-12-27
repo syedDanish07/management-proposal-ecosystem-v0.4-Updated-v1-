@@ -1,60 +1,89 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Skill Files</h1>
-<p><a href="/admin">← Back to admin</a></p>
-<p class="muted">Originals are read-only and hash-verified. Adding a new version never changes the originals. The pipeline uses the active version if one is set; otherwise it uses the original.</p>
+<div class="page-header">
+  <div>
+    <h1>Skill Files</h1>
+    <p class="muted">Originals are read-only and hash-verified</p>
+  </div>
+  <a class="btn btn-secondary" href="/admin"><i data-lucide="arrow-left"></i>Back to admin</a>
+</div>
 
-<div class="card">
-  <h3>Original Skill Files (read-only)</h3>
-  <table>
-    <tr><th>Filename</th><th>Version</th><th>SHA-256</th><th>Loaded</th></tr>
-    {% for o in originals %}
-    <tr>
-      <td>{{ o.filename }}</td><td>{{ o.version }}</td>
-      <td style="font-family:monospace;font-size:11px">{{ o.sha256[:16] }}…</td>
-      <td>{{ o.loaded_at }}</td>
-    </tr>
-    {% endfor %}
-  </table>
+<div class="callout">
+  <i data-lucide="shield-check" class="callout-icon"></i>
+  <div>Originals are read-only and hash-verified. Adding a new version never changes the originals. The pipeline uses the active version if one is set; otherwise it uses the original.</div>
 </div>
 
 <div class="card">
-  <h3>Add a new version</h3>
-  <form method="post" action="/admin/skill-files/version">
+  <div class="card-header">
+    <h3><i data-lucide="file-cog" style="width:16px;height:16px;margin-right:6px"></i>Original Skill Files (read-only)</h3>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Filename</th><th>Version</th><th>SHA-256</th><th>Loaded</th></tr>
+      {% for o in originals %}
+      <tr>
+        <td><strong>{{ o.filename }}</strong></td>
+        <td><span class="pill pill--muted">{{ o.version }}</span></td>
+        <td style="font-family:var(--font-mono);font-size:11px">{{ o.sha256[:16] }}…</td>
+        <td class="muted">{{ o.loaded_at }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="card card--amber-accent">
+  <div class="card-header">
+    <h3><i data-lucide="upload" style="width:16px;height:16px;margin-right:6px"></i>Add a new version</h3>
+  </div>
+  <form method="post" action="/admin/skill-files/version" enctype="multipart/form-data" class="form-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Filename (must match an original)</label>
-    <input name="filename" required placeholder="e.g. management_proposal_v0_1.md">
-    <label>Version label</label>
-    <input name="version_label" required placeholder="e.g. v0.2">
-    <label>Change note</label>
-    <input name="note" placeholder="e.g. Head of IT sign-off">
-    <label>Content</label>
-    <textarea name="content" rows="10" required></textarea>
-    <button class="btn" type="submit">Add version</button>
+    <div><label>Filename (must match an original)</label><input name="filename" required placeholder="e.g. management_proposal_v0_1.md"></div>
+    <div><label>Version label</label><input name="version_label" required placeholder="e.g. v0.2"></div>
+    <div><label>Change note</label><input name="note" placeholder="e.g. Head of IT sign-off"></div>
+    <div style="grid-column:1/-1"><label>Content (optional if uploading a file)</label><textarea name="content" rows="10"></textarea></div>
+    <div style="grid-column:1/-1"><label>Or upload a file (.md, .txt, .docx)</label><input type="file" name="file"></div>
+    <div style="grid-column:1/-1">
+      <p class="muted" style="margin:0 0 12px">At least one of content or file is required. The new version is <strong>auto-activated</strong> on upload.</p>
+      <button class="btn" type="submit"><i data-lucide="check"></i>Add version</button>
+    </div>
   </form>
 </div>
 
 <div class="card">
-  <h3>Versions</h3>
-  <table>
-    <tr><th>Filename</th><th>Version</th><th>Note</th><th>By</th><th>When</th><th>Active</th><th></th></tr>
-    {% for v in versions %}
-    <tr>
-      <td>{{ v.filename }}</td><td>{{ v.version_label }}</td><td>{{ v.note or '' }}</td>
-      <td>{{ v.created_by_name or '—' }}</td><td>{{ v.created_at }}</td>
-      <td>{% if v.is_active %}<strong>Yes</strong>{% else %}No{% endif %}</td>
-      <td>
-        {% if not v.is_active %}
-        <form method="post" action="/admin/skill-files/version/{{ v.id }}/activate" style="display:inline">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button class="btn-link" type="submit">Activate</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% else %}
-    <tr><td colspan="7" class="muted">No extra versions yet — originals are in use.</td></tr>
-    {% endfor %}
-  </table>
+  <div class="card-header">
+    <h3>Versions</h3>
+  </div>
+  {% if versions %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>Filename</th><th>Version</th><th>Note</th><th>By</th><th>When</th><th>Active</th><th></th></tr>
+      {% for v in versions %}
+      <tr>
+        <td><strong>{{ v.filename }}</strong></td>
+        <td><span class="pill pill--muted">{{ v.version_label }}</span></td>
+        <td>{{ v.note or '' }}</td>
+        <td>{{ v.created_by_name or '—' }}</td>
+        <td class="muted">{{ v.created_at }}</td>
+        <td>{% if v.is_active %}<span class="pill pill--approved">Yes</span>{% else %}<span class="pill pill--muted">No</span>{% endif %}</td>
+        <td>
+          {% if not v.is_active %}
+          <form method="post" action="/admin/skill-files/version/{{ v.id }}/activate" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn-link" type="submit">Activate</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="file-cog"></i>
+    <div class="empty-state-title">No extra versions yet</div>
+    <div class="empty-state-hint">Originals are in use.</div>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

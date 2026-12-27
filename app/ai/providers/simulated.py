@@ -12,7 +12,9 @@ class SimulatedProvider(AIProvider):
     provider_id = "simulated"
     is_simulated = True
 
-    def generate_draft(self, inputs: dict, skill_text: str) -> str:
+    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "") -> str:
+        if template_text and ("PROJECT PROFILE" in template_text.upper() or "PROBLEM STATEMENT" in template_text.upper()):
+            return self._draft_from_primary_template(inputs, template_text, category_context)
         lines = [
             "# MANAGEMENT PROPOSAL (DRAFT FOR HUMAN REVIEW)",
             "",
@@ -46,7 +48,110 @@ class SimulatedProvider(AIProvider):
             "- All content above is SIMULATED and unverified.",
             "- Human verification is mandatory before any use.",
         ]
+        if category_context and category_context.strip():
+            lines.append("")
+            lines.append("---")
+            lines.append("")
+            lines.append("## Category Reference Material")
+            lines.append("")
+            lines.append(category_context)
         return "\n".join(lines)
+
+    def _draft_from_primary_template(self, inputs: dict, template_text: str, category_context: str = "") -> str:
+        """SIMULATED draft in the 7-section STIU/UTP KFA 2.0 Project Report format.
+        Uses headings from the active template; fills each section with placeholder content
+        derived from the requirement answers. Marked SIMULATED.
+        """
+        title = inputs.get("title", "Untitled")
+        def v(code):
+            val = inputs.get(code)
+            return val if val else "[Missing Data]"
+        out = [
+            "# KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT",
+            "",
+            BANNER,
+            "",
+            "**SARAWAK CIVIL SERVICE | STIU / UTP REPORTING**",
+            "",
+            f"**Project Title:** {title}",
+            "",
+            "---",
+            "",
+            "## 1. PROJECT PROFILE",
+            "",
+            f"- **Ministry / Department / Agency:** [To be confirmed by author]",
+            f"- **Project Title:** {title}",
+            f"- **KFA Category:** [Process Improvement / Regulatory Improvement — to be selected]",
+            f"- **PCDS 2030 Alignment:** [To be confirmed]",
+            f"- **Project Lead & UTP Team:** [To be confirmed]",
+            f"- **Implementation Period:** [To be confirmed]",
+            "",
+            "## 2. PROBLEM STATEMENT & BASELINE DATA",
+            "",
+            f"- **Current Bottleneck:** {v('REQ-01')}",
+            f"- **Stakeholders Affected:** {v('REQ-08')}",
+            f"- **Baseline Metrics (Before):**",
+            f"  - Turnaround Time: [To be confirmed]",
+            f"  - Process Steps / Touchpoints: [To be confirmed]",
+            f"  - Compliance / Operational Cost: [To be confirmed]",
+            "",
+            "## 3. PROJECT OBJECTIVES",
+            "",
+            f"1. {v('REQ-02')}",
+            f"2. [Insert measurable target aligned with agency KPIs]",
+            f"3. [Insert additional measurable target]",
+            "",
+            "## 4. REGULATORY IMPACT ANALYSIS (RIA) SUMMARY",
+            "",
+            "*(Complete if the project involves policy or regulatory changes under the 7 RIA Elements.)*",
+            "",
+            f"- **Options Considered:** {v('REQ-04')}",
+            f"- **Stakeholder Consultation:** [To be confirmed]",
+            f"- **Recommended Option:** [To be confirmed]",
+            "",
+            "## 5. IMPLEMENTATION & INTER-AGENCY COLLABORATION",
+            "",
+            "| Phase | Key Activities | Lead / Collaborating Agencies | Timeline | Status |",
+            "| :--- | :--- | :--- | :--- | :--- |",
+            f"| Phase 1: Review | {v('REQ-04')} | [Agency] | {v('REQ-09')} | [Status] |",
+            f"| Phase 2: Design | [To be confirmed] | [Agency] | [Month/Year] | [Status] |",
+            f"| Phase 3: Rollout | [To be confirmed] | [Agency] | [Month/Year] | [Status] |",
+            "",
+            "## 6. OUTCOMES & STRATEGIC IMPACT (BEFORE VS. AFTER)",
+            "",
+            "**A. Quantitative Results**",
+            "",
+            "| Indicator | Before (Baseline) | After (Achievement) | Improvement (%) |",
+            "| :--- | :--- | :--- | :--- |",
+            "| Turnaround Time | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
+            "| Number of Steps | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
+            "| Cost Savings | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
+            "",
+            "**B. Contribution to Sarawak Government Objectives**",
+            "",
+            f"- **Ease of Doing Business:** [To be confirmed]",
+            f"- **Economic Value:** {v('REQ-07')}",
+            f"- **Social Well-Being:** [To be confirmed]",
+            f"- **Community Participation:** [To be confirmed]",
+            "",
+            "## 7. SUSTAINABILITY & NEXT STEPS",
+            "",
+            f"- **Monitoring Mechanism:** {v('REQ-10')}",
+            f"- **Replication Potential:** [To be confirmed]",
+            "",
+            "---",
+            "",
+            "> **SIMULATED — NOT A REAL AI ASSESSMENT.** This draft follows the 7-section STIU/UTP KFA 2.0 Project Report template. All [To be confirmed] items require human input.",
+        ]
+        if category_context and category_context.strip():
+            out.append("")
+            out.append("---")
+            out.append("")
+            out.append("## Category Reference Material")
+            out.append("")
+            out.append(category_context)
+        return "\n".join(out)
+
 
     def critique(self, draft: str, mandate: str, skill_text: str) -> list[dict]:
         findings = []

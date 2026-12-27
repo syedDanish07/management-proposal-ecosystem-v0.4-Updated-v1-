@@ -3,59 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ title }} · Company A — Management Proposal Ecosystem</title>
+<title>{{ title }} · Yayasan Sarawak — Management Proposal Ecosystem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
 <header class="topbar">
   <div class="brand">
-    {% if user %}
-    <a href="#" onclick="if (history.length > 1) { history.back(); return false; } window.location='/';" style="color:#cbd5e1;text-decoration:none;margin-right:10px;font-weight:600">← Back</a>
-    {% endif %}
-    Company A · Management Proposal Ecosystem <span class="tag">v0.1</span>
+    <a href="/" class="brand-link" aria-label="Home">
+      <img src="/static/ys-logo.png" alt="Yayasan Sarawak" class="brand-logo" onerror="this.style.display='none'; document.getElementById('brand-fallback').style.display='inline-flex';">
+      <span id="brand-fallback" class="brand-mark" aria-hidden="true" style="display:none; background:#fbbf24; color:#065f46; font-weight:800;">YS</span>
+      <span class="brand-name">Yayasan Sarawak</span>
+      <span class="brand-tag">v0.1</span>
+    </a>
   </div>
-  <div class="nav">
+  <nav class="nav" aria-label="Main navigation">
   {% if user %}
-    <span class="badge role-{{ user.role }}">{{ user.role|upper }}</span>
-    <span>{{ user.display_name }}</span>
-    {% if user.role == 'employee' %}<a href="/employee">My Proposals</a>{% endif %}
-    {% if user.role == 'supervisor' %}<a href="/supervisor">Review Queue</a>{% endif %}
-    {% if user.role == 'admin' %}<a href="/admin">Admin</a>{% endif %}
-    {% if user %}<a href="/help">Help</a>{% endif %}
-    {% if user %}<a href="/notifications" id="notif-link">Notifications<span id="notif-badge" style="display:none;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:6px">0</span></a>{% endif %}
-    <form method="post" action="/logout" style="display:inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit" class="btn-link">Sign out</button>
-    </form>
+    {% if user.role == 'employee' %}<a href="/employee" class="nav-link"><i data-lucide="folder"></i>My Proposals</a>{% endif %}
+    {% if user.role == 'supervisor' %}<a href="/supervisor" class="nav-link"><i data-lucide="inbox"></i>Review Queue</a>{% endif %}
+    {% if user.role == 'admin' %}
+      <a href="/admin" class="nav-link"><i data-lucide="layout-grid"></i>Admin</a>
+      <a href="/admin/categories" class="nav-link"><i data-lucide="tags"></i>Categories</a>
+      <a href="/critical-verifications" class="nav-link"><i data-lucide="shield-check"></i>CV Queue</a>
+      <a href="/admin/files" class="nav-link"><i data-lucide="file-stack"></i>Templates</a>
+    {% endif %}
+    {% if user.role == 'director' %}
+      <a href="/director" class="nav-link"><i data-lucide="crown"></i>Director</a>
+      <a href="/director/analytics" class="nav-link"><i data-lucide="bar-chart-3"></i>Analytics</a>
+      <a href="/critical-verifications" class="nav-link"><i data-lucide="shield-check"></i>CV Queue</a>
+    {% endif %}
+    {% if user.role == 'itdsm' %}
+      <a href="/itdsm" class="nav-link"><i data-lucide="server"></i>ITDSM</a>
+      <a href="/itdsm/system" class="nav-link"><i data-lucide="terminal"></i>System</a>
+      <a href="/critical-verifications" class="nav-link"><i data-lucide="shield-check"></i>CV Queue</a>
+    {% endif %}
+    <a href="/help" class="nav-link"><i data-lucide="help-circle"></i>Help</a>
+    <a href="/notifications" id="notif-link" class="nav-link" aria-label="Notifications"><i data-lucide="bell"></i>Notifications<span id="notif-badge" style="display:none;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:6px">0</span></a>
+    <div class="account-menu">
+      <details>
+        <summary class="account-trigger">
+          <span class="role-chip role-{{ user.role }}">{{ user.role|upper }}</span>
+          <span class="account-name">{{ user.display_name }}</span>
+          <i data-lucide="chevron-down"></i>
+        </summary>
+        <div class="account-dropdown">
+          <div style="padding:10px 12px; border-bottom:1px solid var(--border); margin-bottom:6px; font-size:12px; color:var(--muted)">
+            Signed in as <strong>{{ user.display_name }}</strong>
+          </div>
+          <details style="margin-bottom:6px">
+            <summary style="padding:8px 12px; cursor:pointer; font-size:13px; list-style:none">Change Password</summary>
+            <form method="post" action="/account/change-password" style="padding:8px 12px; display:flex; flex-direction:column; gap:6px">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="password" name="current_password" placeholder="Current password" required style="margin:0; height:30px; font-size:12px">
+              <input type="password" name="new_password" placeholder="New password" required style="margin:0; height:30px; font-size:12px">
+              <button class="btn" type="submit" style="padding:5px 10px; font-size:12px">Update</button>
+            </form>
+          </details>
+          <form method="post" action="/logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn-link account-signout"><i data-lucide="log-out"></i>Sign out</button>
+          </form>
+        </div>
+      </details>
+    </div>
   {% endif %}
-  </div>
+  </nav>
 </header>
-<main class="container">
-  {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+<main class="container" id="main-content">
+  {% if flash %}<div class="flash" role="status">{{ flash }}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
-<script>
-(function () {
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) return;
-  if (window.Lenis && window.gsap) {
-    var lenis = new Lenis({ duration: 1.05, smoothWheel: true });
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add(function (time) { lenis.raf(time * 1000); });
-    gsap.ticker.lagSmoothing(0);
-    gsap.registerPlugin(ScrollTrigger);
-    gsap.utils.toArray('.card, h1, h2').forEach(function (el) {
-      gsap.from(el, {
-        y: 14, opacity: 0, duration: 0.5, ease: 'power2.out',
-        scrollTrigger: { trigger: el, start: 'top 92%', once: true }
-      });
-    });
-  }
-})();
-</script>
+
+
+
+
 
 <div class="modal-backdrop" id="confirmModal">
   <div class="modal">
@@ -78,6 +102,8 @@ function closeConfirm() {
   _pendingForm = null;
   document.getElementById('confirmModal').classList.remove('open');
 }
+window.closeConfirm = closeConfirm;
+window.openConfirm = openConfirm;
 document.addEventListener('click', function (e) {
   var ok = e.target.closest('#confirmOk');
   if (ok && _pendingForm) { var f = _pendingForm; closeConfirm(); f.submit(); }
@@ -112,5 +138,49 @@ document.addEventListener('submit', function (e) {
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
 })();
 </script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<script>if (window.lucide) { lucide.createIcons(); }</script>
+<script src="/static/ui.js"></script>
+
+<script>
+// Fix dropdown menu so it floats freely outside the table box
+function positionMenuDropdown(details) {
+  var summary = details.querySelector('summary');
+  var dropdown = details.querySelector('.menu-dropdown');
+  if (!summary || !dropdown) return;
+  var rect = summary.getBoundingClientRect();
+  // Position directly below the button, aligned to the right edge
+  dropdown.style.top = (rect.bottom + 4) + 'px';
+  dropdown.style.left = 'auto';
+  dropdown.style.right = (window.innerWidth - rect.right) + 'px';
+}
+
+// Listen for any menu opening/closing
+document.addEventListener('toggle', function(e) {
+  if (e.target && e.target.matches && e.target.matches('details.menu')) {
+    if (e.target.open) {
+      positionMenuDropdown(e.target);
+    }
+  }
+}, true);
+
+// Reposition if window scrolls or resizes while a menu is open
+window.addEventListener('scroll', function() {
+  document.querySelectorAll('details.menu[open]').forEach(positionMenuDropdown);
+}, true);
+window.addEventListener('resize', function() {
+  document.querySelectorAll('details.menu[open]').forEach(positionMenuDropdown);
+});
+
+// Close menu when clicking outside
+document.addEventListener('click', function(e) {
+  document.querySelectorAll('details.menu[open]').forEach(function(d) {
+    if (!d.contains(e.target)) {
+      d.open = false;
+    }
+  });
+});
+</script>
+
 </body>
 </html>

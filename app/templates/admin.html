@@ -1,49 +1,137 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Administrator Portal</h1>
-<div class="card" style="background:#fef2f2;border-color:#fca5a5">
-  <strong>What to do next:</strong> manage <em>Users</em>, set <em>Reviewer routing</em>, maintain the <em>Knowledge Base</em> and <em>Skill Files</em>. The audit log shows every action.
-  <a href="/help">Need help?</a>
+<div class="page-header">
+  <div>
+    <h1>Administrator Portal</h1>
+    <p class="muted">Manage users, routing, knowledge base, skill files, and analytics</p>
+  </div>
 </div>
-<nav class="admin-nav" aria-label="Admin sections">
-  <a href="/admin/users">Users</a>
-  <a href="/admin/routing">Reviewer routing</a>
-  <a href="/admin/kb">Knowledge Base</a>
-  <a href="/admin/skill-files">Skill Files</a>
-  <a href="/admin/analytics">Analytics</a>
-</nav>
-<div class="row">
-  <div class="col card">
-    <h3>Users</h3>
+
+<div class="callout">
+  <i data-lucide="lightbulb" class="callout-icon"></i>
+  <div><strong>What to do next:</strong> manage <em>Users</em>, set <em>Reviewer routing</em>, maintain the <em>Knowledge Base</em> and <em>Skill Files</em>. The audit log shows every action. <a href="/help">Need help?</a></div>
+</div>
+
+<div class="admin-grid">
+  <a class="admin-card" href="/admin/users">
+    <span class="admin-card-icon"><i data-lucide="users"></i></span>
+    <span class="admin-card-title">Users</span>
+    <span class="admin-card-desc">Create accounts, assign roles and departments</span>
+  </a>
+  <a class="admin-card" href="/admin/routing">
+    <span class="admin-card-icon"><i data-lucide="git-branch"></i></span>
+    <span class="admin-card-title">Reviewer routing</span>
+    <span class="admin-card-desc">Assign proposals to supervisors</span>
+  </a>
+  <a class="admin-card" href="/admin/kb">
+    <span class="admin-card-icon"><i data-lucide="book-open"></i></span>
+    <span class="admin-card-title">Knowledge Base</span>
+    <span class="admin-card-desc">Maintain reference documents and versions</span>
+  </a>
+  <a class="admin-card" href="/admin/skill-files">
+    <span class="admin-card-icon"><i data-lucide="file-cog"></i></span>
+    <span class="admin-card-title">Skill Files</span>
+    <span class="admin-card-desc">Upload and verify SHA-256 skill files</span>
+  </a>
+  <a class="admin-card" href="/admin/analytics">
+    <span class="admin-card-icon"><i data-lucide="bar-chart-3"></i></span>
+    <span class="admin-card-title">Analytics</span>
+    <span class="admin-card-desc">Usage, status and department metrics</span>
+  </a>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3>Users</h3>
+      <p class="muted">All accounts in the system</p>
+    </div>
+    {% if users %}
+    <div class="table-wrap">
+      <table>
+        <tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th></tr>
+        {% for u in users %}
+        <tr>
+          <td><strong>{{ u.display_name }}</strong></td>
+          <td>{{ u.email }}</td>
+          <td><span class="pill role-{{ u.role }}">{{ u.role }}</span></td>
+          <td>{{ u.department }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i data-lucide="users"></i>
+      <div class="empty-state-title">No users yet</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3>Skill Files</h3>
+      <p class="muted">Read-only, SHA-256 verified</p>
+    </div>
+    {% if skill_files %}
+    <div class="table-wrap">
+      <table>
+        <tr><th>File</th><th>Version</th><th>SHA-256</th></tr>
+        {% for s in skill_files %}
+        <tr>
+          <td>{{ s.filename }}</td>
+          <td><span class="pill pill--muted">{{ s.version }}</span></td>
+          <td style="font-family:var(--font-mono);font-size:11px">{{ s.sha256[:16] }}…</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i data-lucide="file-cog"></i>
+      <div class="empty-state-title">No skill files uploaded</div>
+    </div>
+    {% endif %}
+    <p class="muted" style="margin-top:12px">Knowledge Base is separate and currently has no supplied content.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><i data-lucide="info" style="width:16px;height:16px;margin-right:6px"></i>Methodology note (FPPT discrepancy)</h3>
+  </div>
+  {% if notes %}
+    {% for n in notes %}<p>{{ n.note }}</p>{% endfor %}
+  {% else %}
+    <p class="muted">No methodology notes recorded.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><i data-lucide="scroll-text" style="width:16px;height:16px;margin-right:6px"></i>Recent Audit Log</h3>
+  </div>
+  {% if audit %}
+  <div class="table-wrap">
     <table>
-      <tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th></tr>
-      {% for u in users %}
-      <tr><td>{{ u.display_name }}</td><td>{{ u.email }}</td><td><span class="badge role-{{ u.role }}">{{ u.role }}</span></td><td>{{ u.department }}</td></tr>
+      <tr><th>When</th><th>Actor</th><th>Action</th><th>Entity</th><th>Detail</th></tr>
+      {% for a in audit %}
+      <tr>
+        <td class="muted">{{ a.created_at }}</td>
+        <td>{{ a.actor_id or '—' }}</td>
+        <td><span class="pill pill--muted">{{ a.action }}</span></td>
+        <td>{{ a.entity }} {{ a.entity_id or '' }}</td>
+        <td>{{ a.detail or '' }}</td>
+      </tr>
       {% endfor %}
     </table>
   </div>
-  <div class="col card">
-    <h3>Skill Files (read-only, SHA-256 verified)</h3>
-    <table>
-      <tr><th>File</th><th>Version</th><th>SHA-256</th></tr>
-      {% for s in skill_files %}
-      <tr><td>{{ s.filename }}</td><td>{{ s.version }}</td><td style="font-family:monospace;font-size:11px">{{ s.sha256[:16] }}…</td></tr>
-      {% endfor %}
-    </table>
-    <p class="muted">Knowledge Base is separate and currently has no supplied content.</p>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="scroll-text"></i>
+    <div class="empty-state-title">No audit entries yet</div>
+    <div class="empty-state-hint">Actions taken in the portal will appear here.</div>
   </div>
-</div>
-<div class="card">
-  <h3>Methodology note (FPPT discrepancy)</h3>
-  {% for n in notes %}<p>{{ n.note }}</p>{% endfor %}
-</div>
-<div class="card">
-  <h3>Recent Audit Log</h3>
-  <table>
-    <tr><th>When</th><th>Actor</th><th>Action</th><th>Entity</th><th>Detail</th></tr>
-    {% for a in audit %}
-    <tr><td>{{ a.created_at }}</td><td>{{ a.actor_id or '—' }}</td><td>{{ a.action }}</td><td>{{ a.entity }} {{ a.entity_id or '' }}</td><td>{{ a.detail or '' }}</td></tr>
-    {% endfor %}
-  </table>
+  {% endif %}
 </div>
 {% endblock %}

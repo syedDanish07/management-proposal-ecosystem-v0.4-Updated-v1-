@@ -179,7 +179,7 @@ def test_supervisor_queue_filtered_to_routed_or_unrouted():
         # Employee 2 is in Finance -> create + submit a proposal -> routed to sup2
         login(c, "employee2@companya.example", "DemoEmp2!2026")
         tok = csrf_from(c.get("/employee").text)
-        c.post("/employee/proposals", data={"title": "Finance Routed Proposal", "csrf_token": tok}, follow_redirects=False)
+        c.post("/employee/proposals", data={"title": "Finance Routed Proposal", "category_id": 1, "csrf_token": tok}, follow_redirects=False)
         page = c.get("/employee").text
         import re as _re
         m = _re.search(r"/proposals/(PRP-[A-Z0-9]+)\"", page)
@@ -229,7 +229,7 @@ def test_supervisor_review_page_respects_assignment():
         # employee2 (Finance) creates + submits -> routed to supervisor3
         login(c, "employee2@companya.example", "DemoEmp2!2026")
         tok = csrf_from(c.get("/employee").text)
-        c.post("/employee/proposals", data={"title": "Finance Routed Review Test", "csrf_token": tok}, follow_redirects=False)
+        c.post("/employee/proposals", data={"title": "Finance Routed Review Test", "category_id": 1, "csrf_token": tok}, follow_redirects=False)
         conn = get_db()
         pid = conn.execute("SELECT id FROM proposals WHERE title='Finance Routed Review Test'").fetchone()["id"]
         conn.close()
@@ -274,7 +274,7 @@ def test_unassigned_supervisor_blocked_on_all_proposal_endpoints():
         # employee2 (Finance) creates + submits -> routed to supervisor4
         login(c, "employee2@companya.example", "DemoEmp2!2026")
         tok = csrf_from(c.get("/employee").text)
-        c.post("/employee/proposals", data={"title": "Finance Scope Test", "csrf_token": tok}, follow_redirects=False)
+        c.post("/employee/proposals", data={"title": "Finance Scope Test", "category_id": 1, "csrf_token": tok}, follow_redirects=False)
         conn = get_db()
         pid = conn.execute("SELECT id FROM proposals WHERE title='Finance Scope Test'").fetchone()["id"]
         conn.close()

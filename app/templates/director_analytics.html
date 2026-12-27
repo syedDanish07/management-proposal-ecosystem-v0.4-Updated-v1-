@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Director Analytics</h1>
+    <p class="muted">Business overview: statuses, departments, gate health, and your decisions</p>
+  </div>
+  <a class="btn btn-secondary" href="/director"><i data-lucide="arrow-left"></i>Back to Dashboard</a>
+</div>
+
+<div class="summary-strip">
+  <div class="stat"><span>Approval Rate</span><b style="font-size:24px">{{ approval_rate }}%</b></div>
+  <div class="stat"><span>Approved</span><b data-count="{{ decision_counts.get('Approved', 0) }}">{{ decision_counts.get('Approved', 0) }}</b></div>
+  <div class="stat"><span>Rejected</span><b data-count="{{ decision_counts.get('Rejected', 0) }}">{{ decision_counts.get('Rejected', 0) }}</b></div>
+  <div class="stat"><span>Further Review</span><b data-count="{{ decision_counts.get('Further Review', 0) }}">{{ decision_counts.get('Further Review', 0) }}</b></div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h3>Proposals by status</h3></div>
+    <div class="table-wrap"><table>
+      <tr><th>Status</th><th>Count</th></tr>
+      {% for r in by_status %}<tr><td>{{ r.status }}</td><td>{{ r.n }}</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3>Proposals by department</h3></div>
+    <div class="table-wrap"><table>
+      <tr><th>Department</th><th>Count</th></tr>
+      {% for r in by_dept %}<tr><td>{{ r.department or '—' }}</td><td>{{ r.n }}</td></tr>{% endfor %}
+    </table></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3>Recent management decisions</h3></div>
+  <div class="table-wrap"><table>
+    <tr><th>Proposal</th><th>Decision</th><th>When</th></tr>
+    {% for d in recent_decisions %}
+    <tr><td><code>{{ d.proposal_id }}</code></td><td><span class="pill pill--muted">{{ d.decision }}</span></td><td>{{ d.created_at[:10] }}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endblock %}

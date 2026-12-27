@@ -1,51 +1,105 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Supervisor Review Queue</h1>
-<div class="card" style="background:#fffbeb;border-color:#fcd34d">
-  <strong>What to do next:</strong> click <em>Review</em> to read a proposal. Record a decision only once the AI check says <em>Ready for supervisor review</em>. If it says <em>Needs changes</em>, the employee must fix and resubmit first.
-  <a href="/help">Need help?</a>
+<div class="page-header">
+  <div>
+    <h1>Supervisor Review Queue</h1>
+    <p class="muted">Proposals routed to you or awaiting review</p>
+  </div>
 </div>
+
+<div class="callout">
+  <i data-lucide="lightbulb" class="callout-icon"></i>
+  <div><strong>What to do next:</strong> click <em>Review</em> to read a proposal. Record a decision only once the AI check says <em>Ready for supervisor review</em>. If it says <em>Needs changes</em>, the employee must fix and resubmit first. <a href="/help">Need help?</a></div>
+</div>
+
 <div class="summary-strip">
-  <div class="stat"><span>Awaiting my review</span><b class="{% if stats.awaiting %}pill-amber{% else %}pill-green{% endif %}">{{ stats.awaiting }}</b></div>
-  <div class="stat"><span>Waiting for changes</span><b class="{% if stats.awaiting_revision %}pill-red{% else %}pill-green{% endif %}">{{ stats.awaiting_revision }}</b></div>
-  <div class="stat"><span>Decided by me</span><b>{{ stats.my_decisions }}</b></div>
-  <div class="stat"><span>Last decision</span><b style="font-size:.8rem;font-weight:600">{{ stats.last_decision }}</b></div>
+  <div class="stat"><span>Awaiting my review</span><b data-count="{{ stats.awaiting }}" class="{% if stats.awaiting %}pill-amber{% else %}pill-green{% endif %}">{{ stats.awaiting }}</b></div>
+  <div class="stat"><span>Waiting for changes</span><b data-count="{{ stats.awaiting_revision }}" class="{% if stats.awaiting_revision %}pill-red{% else %}pill-green{% endif %}">{{ stats.awaiting_revision }}</b></div>
+  <div class="stat"><span>Decided by me</span><b data-count="{{ stats.my_decisions }}">{{ stats.my_decisions }}</b></div>
+  <div class="stat"><span>Last decision</span><b style="font-size:13px;font-weight:600">{{ stats.last_decision }}</b></div>
 </div>
-<p class="muted">Showing proposals routed to you or not yet routed (unrouted proposals are open to any supervisor).</p>
+
 <div class="card">
-  <table>
-    <tr><th>ID</th><th>Title</th><th>Department</th><th>Status</th><th>AI Check</th><th>Action</th></tr>
-    {% for p in proposals %}
-    <tr>
-      <td>{{ p.id }}</td><td>{{ p.title }}</td><td>{{ p.department }}</td><td>{{ p.status }}</td><td>{% if p.gate_status == 'RETURNED FOR REVISION' %}<span style="color:#991b1b;font-weight:600">Waiting for changes</span>{% elif p.gate_status == 'FORMATTED FOR HUMAN VERIFICATION' %}<span style="color:#166534">Ready for review</span>{% else %}<span class="muted">{{ p.gate_status }}</span>{% endif %}</td>
-      <td>
-        <a class="action-link primary" href="/supervisor/proposals/{{ p.id }}">Review</a>
-        <form method="post" action="/supervisor/proposals/{{ p.id }}/decision" class="row">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <select name="decision" style="max-width:260px">
-            <option>Verified — Ready for Delivery</option>
-            <option>Needs Revision</option>
-            <option>Insufficient Supporting Evidence</option>
-          </select>
-          <input name="comments" placeholder="Comments" style="max-width:220px">
-          <button class="btn" type="submit">Record decision</button>
-        </form>
-      </td>
-    </tr>
-    {% else %}
-    <tr><td colspan="5" class="muted">No proposals in queue.</td></tr>
-    {% endfor %}
-  </table>
+  <div class="card-header">
+    <h3>Review queue</h3>
+    <p class="muted">Proposals routed to you or not yet routed (unrouted proposals are open to any supervisor)</p>
+  </div>
+  {% if proposals %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>ID</th><th>Title</th><th>Department</th><th>Status</th><th>AI Check</th><th>Action</th></tr>
+      {% for p in proposals %}
+      <tr>
+        <td><code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code></td>
+        <td><strong>{{ p.title }}</strong></td>
+        <td>{{ p.department }}</td>
+        <td><span class="pill {{ p.status | status_pill_class }}">{{ p.status | status_label }}</span></td>
+        <td>
+          {% if p.gate_status == 'RETURNED FOR REVISION' %}<span class="pill pill--needs-revision">Waiting for changes</span>
+          {% elif p.gate_status == 'FORMATTED FOR HUMAN VERIFICATION' %}<span class="pill pill--approved">Ready for review</span>
+          {% else %}<span class="pill pill--muted">{{ p.gate_status or 'Not run' }}</span>{% endif %}
+        </td>
+        <td style="white-space:nowrap">
+          <a class="btn btn-secondary" style="padding:5px 10px;font-size:12.5px" href="/supervisor/proposals/{{ p.id }}">Review</a>
+          <details class="menu" style="display:inline-block;vertical-align:middle">
+            <summary class="icon-btn" aria-label="Quick decision"><i data-lucide="more-vertical"></i></summary>
+            <div class="menu-dropdown" style="min-width:280px;padding:10px">
+              <form method="post" action="/supervisor/proposals/{{ p.id }}/decision" style="display:flex;flex-direction:column;gap:8px">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label style="margin:0">Decision</label>
+                <select name="decision" style="margin:0">
+                  <option>Verified — Ready for Delivery</option>
+                  <option>Needs Revision</option>
+                  <option>Insufficient Supporting Evidence</option>
+                </select>
+                <label style="margin:0">Comments</label>
+                <input name="comments" placeholder="Comments" style="margin:0">
+                <button class="btn" type="submit" style="margin-top:4px">Record decision</button>
+              </form>
+            </div>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="inbox"></i>
+    <div class="empty-state-title">No proposals in queue</div>
+    <div class="empty-state-hint">When an employee submits a proposal, it appears here.</div>
+  </div>
+  {% endif %}
 </div>
+
 <div class="card">
-  <h3>Recent review decisions</h3>
-  <table>
-    <tr><th>Proposal</th><th>Decision</th><th>Comments</th><th>When</th></tr>
-    {% for r in reviews %}
-    <tr><td>{{ r.proposal_id }}</td><td>{{ r.decision }}</td><td>{{ r.comments or '' }}</td><td>{{ r.created_at }}</td></tr>
-    {% else %}
-    <tr><td colspan="4" class="muted">No decisions recorded yet.</td></tr>
-    {% endfor %}
-  </table>
+  <div class="card-header">
+    <h3>Recent review decisions</h3>
+  </div>
+  {% if reviews %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>Proposal</th><th>Decision</th><th>Comments</th><th>When</th></tr>
+      {% for r in reviews %}
+      <tr>
+        <td><code style="font-family:var(--font-mono);font-size:11px">{{ r.proposal_id }}</code></td>
+        <td>
+          {% if r.decision.startswith('Verified') %}<span class="pill pill--approved">{{ r.decision }}</span>
+          {% elif r.decision == 'Needs Revision' %}<span class="pill pill--needs-revision">Needs Revision</span>
+          {% elif r.decision == 'Insufficient Supporting Evidence' %}<span class="pill pill--rejection">Insufficient Evidence</span>
+          {% else %}<span class="pill pill--muted">{{ r.decision }}</span>{% endif %}
+        </td>
+        <td>{{ r.comments or '—' }}</td>
+        <td class="muted">{{ r.created_at[:10] }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="clock"></i>
+    <div class="empty-state-title">No decisions recorded yet</div>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
