@@ -1,10 +1,12 @@
+from dotenv import load_dotenv
+load_dotenv()
 import time
 """Company A — Management Proposal Ecosystem: FastAPI application."""
 import secrets
 import shutil
 from pathlib import Path
 from fastapi import FastAPI, Request, Form, HTTPException, UploadFile, File
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import RedirectResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from app.config import settings
@@ -888,10 +890,15 @@ async def add_evidence(proposal_id: str, request: Request):
         conn.close(); raise HTTPException(status_code=409, detail="Evidence is locked while the proposal is under review or verified")
     req_code = str(form.get("req_code", "")).strip()
     raw_link = str(form.get("link_url", "")).strip()
-    link_url = _safe_link(raw_link)
-    if link_url is None:
-        conn.close()
-        raise HTTPException(status_code=400, detail="Evidence link must start with http:// or https://")
+    # Only validate link if the user actually typed something.
+    # If link is empty, we allow file-only uploads.
+    if raw_link:
+        link_url = _safe_link(raw_link)
+        if link_url is None:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Evidence link must start with http:// or https://")
+    else:
+        link_url = None
     upload = form.get("file")
     now = utcnow()
     if link_url:
@@ -920,7 +927,8 @@ async def add_evidence(proposal_id: str, request: Request):
         )
     audit(conn, user["id"], "ADD_EVIDENCE", "proposal", proposal_id, req_code)
     conn.close()
-    return RedirectResponse(f"/proposals/{proposal_id}/edit?saved=1", status_code=303)
+    _frag = f"#req-{req_code}" if req_code else ""
+    return RedirectResponse(f"/proposals/{proposal_id}/edit?saved=1{_frag}", status_code=303)
 
 
 @app.post("/proposals/{proposal_id}/evidence/{eid}/delete")
@@ -942,7 +950,9 @@ def delete_evidence(proposal_id: str, eid: int, request: Request, csrf_token: st
     conn.execute("DELETE FROM evidence WHERE id=? AND proposal_id=?", (eid, proposal_id))
     audit(conn, user["id"], "DELETE_EVIDENCE", "proposal", proposal_id, str(eid))
     conn.close()
-    return RedirectResponse(f"/proposals/{proposal_id}/edit?saved=1", status_code=303)
+    _req = locals().get("req_code") or locals().get("code") or ""
+    _frag = f"#req-{_req}" if _req else ""
+    return RedirectResponse(f"/proposals/{proposal_id}/edit?saved=1{_frag}", status_code=303)
 
 def notify(conn, user_id, proposal_id, kind, message):
     conn.execute(
@@ -983,6 +993,7 @@ def submit_proposal(proposal_id: str, request: Request, csrf_token: str = Form(.
     if p["status"] not in ("Draft", "Needs Revision", "Clarification Required", "Further Review"):
         conn.close(); raise HTTPException(status_code=409, detail="Proposal is not in an editable state")
     missing, warnings = _validate_for_submit(conn, proposal_id)
+
     if missing:
         conn.close()
         return RedirectResponse(f"/proposals/{proposal_id}/edit?error=missing&codes={','.join(missing)}", status_code=303)
@@ -1105,6 +1116,74 @@ def ai_result_page(proposal_id: str, request: Request):
                   drafts=drafts, latest=latest, findings=findings,
                   report=dict(report) if report else None, checklist=checklist, directives=directives,
                   draft_html=draft_html, maj=maj, minr=minr, has_result=has_result, summary=summary)
+
+@app.get("/proposals/{proposal_id}/heavy-critique")
+def heavy_critique_page(proposal_id: str, request: Request):
+    conn = get_db()
+    user = get_current_user(request, conn)
+    require_role(user, ["director", "itdsm"])
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    if not p:
+        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
+
+    latest_draft = conn.execute(
+        "SELECT COALESCE(MAX(version),0) AS v FROM draft_versions WHERE proposal_id=?",
+        (proposal_id,),
+    ).fetchone()["v"]
+
+    report = conn.execute(
+        "SELECT * FROM heavy_critique_reports WHERE proposal_id=? AND superseded=0 "
+        "ORDER BY id DESC LIMIT 1",
+        (proposal_id,),
+    ).fetchone()
+
+    findings = []
+    if report:
+        findings = [dict(r) for r in conn.execute(
+            "SELECT * FROM heavy_critique_findings WHERE report_id=? ORDER BY id",
+            (report["id"],),
+        ).fetchall()]
+
+    conn.close()
+    maj = sum(1 for f in findings if f["severity"] == "MAJ")
+    minr = sum(1 for f in findings if f["severity"] == "MIN")
+    return render(
+        request, "heavy_critique_result.html", f"Heavy Critique {proposal_id}",
+        user=user, p=dict(p),
+        report=dict(report) if report else None,
+        findings=findings, maj=maj, minr=minr, latest_draft=latest_draft,
+    )
+
+
+@app.post("/proposals/{proposal_id}/heavy-critique")
+def heavy_critique_run(proposal_id: str, request: Request, csrf_token: str = Form(...)):
+    check_csrf(request, csrf_token)
+    conn = get_db()
+    user = get_current_user(request, conn)
+    require_role(user, ["director", "itdsm"])
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    if not p:
+        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
+
+    latest = conn.execute(
+        "SELECT COALESCE(MAX(version),0) AS v FROM draft_versions WHERE proposal_id=?",
+        (proposal_id,),
+    ).fetchone()["v"]
+    if latest == 0:
+        conn.close()
+        return RedirectResponse(
+            f"/proposals/{proposal_id}/heavy-critique?error=no_draft", status_code=303
+        )
+
+    from app.ai.orchestrator import run_heavy_critique
+    result = run_heavy_critique(conn, proposal_id, user["id"])
+    audit(
+        conn, user["id"], "RUN_HEAVY_CRITIQUE", "proposal", proposal_id,
+        f"SIMULATED readiness={result['readiness_status']} findings={result['findings']}",
+    )
+    conn.close()
+    return RedirectResponse(f"/proposals/{proposal_id}/heavy-critique?run=1", status_code=303)
+
 
 @app.get("/admin/users")
 def admin_users_page(request: Request):
@@ -1709,3 +1788,27 @@ def itdsm_system_lock(request: Request, csrf_token: str = Form(...)):
     resp = RedirectResponse("/itdsm/system", status_code=303)
     resp.delete_cookie("itdsm_unlocked")
     return resp
+
+
+# ── Auto-save endpoint for requirement answers ──
+@app.post("/proposals/{proposal_id}/autosave")
+def autosave_answer(request: Request, proposal_id: str, code: str = Form(...), answer: str = Form(...), csrf_token: str = Form(...)):
+    check_csrf(request, csrf_token)
+    conn = get_db()
+    user = get_current_user(request, conn)
+    require_role(user, ["employee"])
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    if not p or p["owner_id"] != user["id"]:
+        conn.close()
+        return JSONResponse({"error": "not allowed"}, status_code=403)
+    if p["status"] not in ("Draft", "Needs Revision", "Further Review", "Clarification Required"):
+        conn.close()
+        return JSONResponse({"error": "locked"}, status_code=400)
+    conn.execute(
+        "INSERT INTO proposal_answers (proposal_id, req_code, answer, updated_at) VALUES (?,?,?,?) "
+        "ON CONFLICT(proposal_id, req_code) DO UPDATE SET answer=excluded.answer, updated_at=excluded.updated_at",
+        (proposal_id, code, answer, utcnow())
+    )
+    conn.commit()
+    conn.close()
+    return JSONResponse({"ok": True})

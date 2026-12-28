@@ -27,3 +27,9 @@ class AIProvider(ABC):
     @abstractmethod
     def verify_and_format(self, draft: str, findings: list[dict], skill_text: str) -> dict:
         """Skill 03 — verification gate decision + formatted draft."""
+
+    @abstractmethod
+    def heavy_critique(self, draft: str, mandate: str, prior_findings: list[dict],
+                       prior_gate: str | None, skill_text: str) -> dict:
+        """Second-pass heavy critique (Skill 04). Director/ITDSM only."""
+        ...

@@ -62,9 +62,9 @@
 <div class="action-bar">
   <span class="muted">Status: <strong>{{ p.status | status_label }}</strong> — editing is locked.</span>
   {% if p.status == 'Submitted' %}
-  <form method="post" action="/proposals/{{ p.id }}/run-ai" data-confirm="Run SIMULATED AI processing on this proposal?">
+  <form method="post" action="/proposals/{{ p.id }}/run-ai" data-confirm="Run AI processing on this proposal?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button class="btn" type="submit"><i data-lucide="sparkles"></i>Run AI processing (SIMULATED)</button>
+    <button class="btn" type="submit"><i data-lucide="sparkles"></i>Run AI processing</button>
   </form>
   {% endif %}
   <a href="/proposals/{{ p.id }}/ai-result" class="btn btn-secondary"><i data-lucide="file-text"></i>View AI result</a>
@@ -83,7 +83,8 @@
 {% set answered = rows|selectattr('answer')|list|length %}
 {% set with_ev = rows|selectattr('evidence')|list|length %}
 {% set missing = [] %}
-{% for r in rows %}{% if r.requirement_type == 'Mandatory' and not r.answer %}{% set _ = missing.append(r.code) %}{% endif %}{% endfor %}
+{% for r in rows %}{% if r.requirement_type == 'Mandatory' and not r.answer %}{% set _ = missing.append(r.code) %}{% endif %}
+{% endfor %}
 
 <div class="summary-strip">
   <div class="stat"><span>Answered</span><b data-count="{{ answered }}">{{ answered }}</b> <small class="muted" style="font-size:12px;font-weight:400">/ {{ total }}</small></div>
@@ -103,7 +104,7 @@
   <span class="muted" style="font-size:12px">{{ answered }} of {{ total }} answered</span>
 </div>
 
-<form method="post" action="/proposals/{{ p.id }}/edit">
+<form id="editForm" method="post" action="/proposals/{{ p.id }}/edit">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="card">
     <label for="title">Proposal title <span class="req">*</span></label>
@@ -116,8 +117,12 @@
       {% endfor %}
     </select>
   </div>
+  <div class="action-bar action-bar--bottom">
+    <button class="btn" type="submit"><i data-lucide="save"></i>Save answers</button>
+  </div>
+</form>
   {% for r in rows %}
-  <div class="card req-card">
+  <div class="card req-card" id="req-{{ r.code }}">
     <div class="req-head">
       <span class="req-num">{{ loop.index }}</span>
       <div>
@@ -130,7 +135,12 @@
       </div>
     </div>
     <label>Your answer</label>
-    <textarea name="ans_{{ r.code }}" rows="6" placeholder="Write your answer here…">{{ r.answer }}</textarea>
+    <textarea name="ans_{{ r.code }}" form="editForm" rows="6" placeholder="Write your answer here…">{{ r.answer }}</textarea>
+    {% if not r.evidence %}
+    <p style="margin:10px 0 4px"><span class="pill pill--needs-revision">Evidence required</span> <span class="muted" style="font-size:12px">Attach at least one link or file for this question.</span></p>
+    {% else %}
+    <p style="margin:10px 0 4px"><span class="pill pill--approved">Evidence added ✓</span> <span class="muted" style="font-size:12px">{{ r.evidence|length }} attached.</span></p>
+    {% endif %}
     {% if r.evidence %}
     <p class="muted" style="margin:12px 0 6px"><strong>Evidence:</strong></p>
     <div class="evidence-chips">
@@ -145,41 +155,153 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button class="chip-remove" type="submit" aria-label="Remove evidence"><i data-lucide="x"></i></button>
         </form>
-      </div>
+  </div>
       {% endfor %}
     </div>
     {% endif %}
+    <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border)">
+      <form method="post" action="/proposals/{{ p.id }}/evidence" enctype="multipart/form-data" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="req_code" value="{{ r.code }}">
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end">
+          <div>
+            <label style="margin:0; font-size:12px">Attach file</label>
+            <input type="file" name="file" style="margin-top:2px">
+          </div>
+          <div>
+            <label style="margin:0; font-size:12px">Or paste link</label>
+            <input name="link_url" placeholder="https://..." style="margin-top:2px">
+          </div>
+          <div>
+            <button class="btn btn-secondary" type="submit" style="padding:7px 12px; font-size:12.5px; white-space:nowrap"><i data-lucide="paperclip"></i>Add evidence</button>
+          </div>
+        </div>
+      </form>
+    </div>
   </div>
   {% endfor %}
-  <div class="action-bar action-bar--bottom">
-    <button class="btn" type="submit"><i data-lucide="save"></i>Save answers</button>
-  </div>
-</form>
 
-<div class="card">
-  <div class="card-header">
-    <h3>Add evidence</h3>
-    <p class="muted">Attach a file or paste a link to support any requirement.</p>
-  </div>
-  <form method="post" action="/proposals/{{ p.id }}/evidence" enctype="multipart/form-data" class="form-grid form-grid--3">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="form-field">
-      <label>Requirement</label>
-      <select name="req_code">
-        {% for r in rows %}<option value="{{ r.code }}">{{ r.code }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="form-field">
-      <label>File (optional)</label>
-      <input type="file" name="file">
-    </div>
-    <div class="form-field">
-      <label>Link (optional)</label>
-      <input name="link_url" placeholder="https://...">
-    </div>
-    <div class="form-actions">
-      <button class="btn" type="submit"><i data-lucide="plus"></i>Add evidence</button>
-    </div>
-  </form>
-</div>
+<script>
+// ── Auto-save answers on typing (debounced) + scroll back to last question ──
+(function () {
+  var proposalId = "{{ p.id }}";
+  var csrf = "{{ csrf_token }}";
+  var timers = {};
+  var indicator = document.createElement('div');
+  indicator.id = 'autosave-status';
+  indicator.style.cssText = 'position:fixed;bottom:16px;right:16px;background:#0a2540;color:#fff;padding:6px 14px;border-radius:999px;font-size:12px;opacity:0;transition:opacity .25s;z-index:999;pointer-events:none;';
+  document.body.appendChild(indicator);
+
+  function showStatus(text, ok) {
+    indicator.textContent = text;
+    indicator.style.background = ok ? '#059669' : '#0a2540';
+    indicator.style.opacity = '1';
+    clearTimeout(indicator._hide);
+    indicator._hide = setTimeout(function () { indicator.style.opacity = '0'; }, 1600);
+  }
+
+  function saveAnswer(code, answer) {
+    var form = new URLSearchParams();
+    form.append('csrf_token', csrf);
+    form.append('code', code);
+    form.append('answer', answer);
+    fetch('/proposals/' + proposalId + '/autosave', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+      credentials: 'same-origin'
+    }).then(function (r) {
+      if (r.ok) showStatus('Saved ' + code, true);
+      else showStatus('Save failed', false);
+    }).catch(function () { showStatus('Save failed', false); });
+  }
+
+  document.querySelectorAll('textarea[name^="ans_"]').forEach(function (ta) {
+    ta.addEventListener('input', function () {
+      var code = ta.name.replace('ans_', '');
+      showStatus('Saving…', false);
+      clearTimeout(timers[code]);
+      timers[code] = setTimeout(function () { saveAnswer(code, ta.value); }, 800);
+    });
+  });
+
+  // Save before leaving page
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    document.querySelectorAll('textarea[name^="ans_"]').forEach(function (ta) {
+      var code = ta.name.replace('ans_', '');
+      if (timers[code]) { dirty = true; clearTimeout(timers[code]); }
+    });
+    if (dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // Scroll back to the requirement that was just interacted with (e.g. after upload)
+  var hash = window.location.hash;
+  if (hash && hash.indexOf('#req-') === 0) {
+    var el = document.querySelector(hash);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.style.transition = 'box-shadow .5s';
+      el.style.boxShadow = '0 0 0 3px #2563eb';
+      setTimeout(function () { el.style.boxShadow = ''; }, 1500);
+    }
+  }
+})();
+</script>
+
+
+
+
+
+<script>
+// ── Flush pending autosaves on page navigation (survives form submit) ──
+(function () {
+  var proposalId = "{{ p.id }}";
+  var csrf = "{{ csrf_token }}";
+  var lastValues = {};
+  var pending = {};
+
+  document.querySelectorAll('textarea[name^="ans_"]').forEach(function (ta) {
+    lastValues[ta.name] = ta.value;
+    ta.addEventListener('input', function () {
+      pending[ta.name] = ta.value;
+    });
+  });
+
+  function flush() {
+    var codes = Object.keys(pending);
+    if (!codes.length) return;
+    codes.forEach(function (name) {
+      var code = name.replace('ans_', '');
+      var body = new URLSearchParams();
+      body.append('csrf_token', csrf);
+      body.append('code', code);
+      body.append('answer', pending[name]);
+      // navigator.sendBeacon survives page navigation — best for beforeunload
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(
+          '/proposals/' + proposalId + '/autosave',
+          new Blob([body.toString()], { type: 'application/x-www-form-urlencoded' })
+        );
+      } else {
+        fetch('/proposals/' + proposalId + '/autosave', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString(),
+          credentials: 'same-origin',
+          keepalive: true,
+        });
+      }
+    });
+    pending = {};
+  }
+
+  window.addEventListener('beforeunload', flush);
+  // Also on visibility change to hidden (mobile tab switch etc.)
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flush();
+  });
+})();
+</script>
+
 {% endblock %}

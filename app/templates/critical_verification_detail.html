@@ -9,7 +9,12 @@
       · <span class="pill {{ p.status | status_pill_class }}">{{ p.status | status_label }}</span>
     </p>
   </div>
-  <a class="btn btn-secondary" href="/critical-verifications"><i data-lucide="arrow-left"></i>Back to CV queue</a>
+  <div style="display:flex;gap:8px">
+    {% if user.role in ['director', 'itdsm'] %}
+    <a class="btn" href="/proposals/{{ p.id }}/heavy-critique"><i data-lucide="shield-alert"></i>AI Heavy Critique</a>
+    {% endif %}
+    <a class="btn btn-secondary" href="/critical-verifications"><i data-lucide="arrow-left"></i>Back to CV queue</a>
+  </div>
 </div>
 
 <div class="card">

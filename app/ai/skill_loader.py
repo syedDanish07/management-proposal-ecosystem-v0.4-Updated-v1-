@@ -7,6 +7,7 @@ SKILL_FILES = [
     "management_proposal_v0_1.md",
     "critique_skill_file_v0_1.md",
     "formatting_verification_skill_file_v0_1.md",
+    "heavy_critique_skill_file_v0_1.md",
 ]
 
 

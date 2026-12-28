@@ -104,7 +104,7 @@ def test_kb_create_and_version_separate_from_skill_files():
         conn = get_db()
         rows = conn.execute("SELECT filename, sha256 FROM skill_files").fetchall()
         conn.close()
-        assert len(rows) == 3
+        assert len(rows) == 4
         for row in rows:
             assert sha256_file(settings.SKILL_FILES_DIR / row["filename"]) == row["sha256"]
 

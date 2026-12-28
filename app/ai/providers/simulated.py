@@ -168,6 +168,92 @@ class SimulatedProvider(AIProvider):
         })
         return findings
 
+
+    def heavy_critique(self, draft: str, mandate: str, prior_findings: list[dict],
+                       prior_gate: str | None, skill_text: str) -> dict:
+        """SIMULATED second-pass heavy critique (Skill 04).
+
+        Deterministic for tests. Stricter than Skill 02: re-opens prior MAJ
+        findings as heavy blockers, escalates missing-data and weak-evidence
+        cases, and reports the prior gate verdict in the summary.
+        """
+        findings = []
+
+        prior_maj = [f for f in prior_findings if f.get("severity") == "MAJ"]
+        prior_min = [f for f in prior_findings if f.get("severity") == "MIN"]
+
+        # 1. Re-open prior MAJ findings (up to 3) as heavy blockers
+        for i, f in enumerate(prior_maj[:3], 1):
+            findings.append({
+                "issue_id": f"HC-MAJ-{i:02d}",
+                "severity": "MAJ",
+                "location": f.get("location") or "unknown",
+                "category": "Second-pass challenge",
+                "finding": (
+                    f"Heavy pass re-opens prior {f.get('issue_id', '?')}: "
+                    f"{f.get('finding', '')}"
+                ),
+                "remediation": f.get("remediation") or "Provide verified evidence and resubmit.",
+                "prior_ref": f.get("issue_id", ""),
+            })
+
+        # 2. Draft still contains [Missing Data] placeholders -> heavy blocker
+        if "[Missing Data]" in draft:
+            findings.append({
+                "issue_id": f"HC-MAJ-{len(findings) + 1:02d}",
+                "severity": "MAJ",
+                "location": "draft body",
+                "category": "Evidence",
+                "finding": "Draft still contains [Missing Data] placeholders; Director/ITDSM cannot verify.",
+                "remediation": "Complete every mandatory REQ answer and attach supporting evidence.",
+                "prior_ref": "prior_critique",
+            })
+
+        # 3. Prior gate RETURNED FOR REVISION -> note as heavy blocker
+        if prior_gate == "RETURNED FOR REVISION":
+            findings.append({
+                "issue_id": f"HC-MAJ-{len(findings) + 1:02d}",
+                "severity": "MAJ",
+                "location": "gate",
+                "category": "Prior gate",
+                "finding": "Skill 03 gate returned the proposal for revision; heavy pass agrees it is not ready.",
+                "remediation": "Resolve all Skill 02 MAJ findings and re-run Skill 03 before Director/ITDSM review.",
+                "prior_ref": "gate:RETURNED FOR REVISION",
+            })
+
+        # 4. Prior minor findings still open -> escalate to heavy minor (or major if material)
+        if prior_min and not findings:
+            findings.append({
+                "issue_id": f"HC-MIN-{len(findings) + 1:02d}",
+                "severity": "MIN",
+                "location": prior_min[0].get("location") or "summary",
+                "category": "SMART / KPI",
+                "finding": f"{len(prior_min)} minor Skill 02 issue(s) remain; tighten KPIs/targets before Director sign-off.",
+                "remediation": "Make success metrics measurable and time-bound (SMART).",
+                "prior_ref": prior_min[0].get("issue_id", ""),
+            })
+
+        has_maj = any(f["severity"] == "MAJ" for f in findings)
+        if has_maj:
+            readiness = "BLOCKED"
+            summary = (
+                f"Heavy critique: {sum(1 for f in findings if f['severity'] == 'MAJ')} "
+                f"major blocker(s) after second pass; prior gate={prior_gate or 'n/a'}."
+            )
+        elif findings:
+            readiness = "CONDITIONAL"
+            summary = "Heavy critique: no major blockers; minor improvements recommended."
+        else:
+            readiness = "READY FOR DIRECTOR/ITDSM REVIEW"
+            summary = "Heavy critique: no heavy blockers identified; prior gate stands."
+
+        return {
+            "readiness_status": readiness,
+            "summary": summary,
+            "kb_caveats": "Simulated knowledge base; OSIT/FPPT provisional.",
+            "findings": findings,
+        }
+
     def verify_and_format(self, draft: str, findings: list[dict], skill_text: str) -> dict:
         majors_open = [f for f in findings if f["severity"] == "MAJ"]
         gate = "RETURNED FOR REVISION" if majors_open else "FORMATTED FOR HUMAN VERIFICATION"

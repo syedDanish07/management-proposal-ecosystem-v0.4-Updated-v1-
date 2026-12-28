@@ -150,6 +150,36 @@ CREATE TABLE IF NOT EXISTS verification_reports (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS heavy_critique_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,
+    draft_version INTEGER NOT NULL,
+    readiness_status TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    kb_caveats TEXT NOT NULL DEFAULT '',
+    skill_files_sha TEXT NOT NULL DEFAULT '',
+    provider TEXT NOT NULL DEFAULT 'simulated',
+    is_simulated INTEGER NOT NULL DEFAULT 1,
+    triggered_by INTEGER REFERENCES users(id),
+    superseded INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS heavy_critique_findings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_id INTEGER NOT NULL REFERENCES heavy_critique_reports(id) ON DELETE CASCADE,
+    proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,
+    issue_id TEXT NOT NULL,
+    severity TEXT NOT NULL CHECK(severity IN ('MAJ','MIN')),
+    location TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    finding TEXT NOT NULL,
+    remediation TEXT NOT NULL DEFAULT '',
+    prior_ref TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+
 
 
 CREATE TABLE IF NOT EXISTS reviewer_routing (

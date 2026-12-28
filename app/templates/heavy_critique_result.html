@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Heavy Critique <span class="muted" style="font-size:var(--fs-sm);font-weight:400">Skill 04 — Director / ITDSM</span></h1>
+    <p class="muted">
+      <strong>{{ p.title }}</strong>
+      · <code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code>
+    </p>
+  </div>
+  <div>
+    <form method="post" action="/proposals/{{ p.id }}/heavy-critique"
+          data-confirm="Run the AI heavy critique (second pass)? Any previous heavy critique for this proposal will be superseded.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn" type="submit" {% if latest_draft == 0 %}disabled{% endif %}>
+        <i data-lucide="shield-alert"></i>Run Heavy Critique
+      </button>
+    </form>
+  </div>
+</div>
+
+{% if report and report.is_simulated %}
+<div class="flash flash--warn" role="status" style="display:flex;align-items:center;gap:8px">
+  <i data-lucide="alert-triangle"></i>
+  <span><strong>SIMULATED — NOT A REAL AI ASSESSMENT.</strong> Advisory second pass for Director / ITDSM. It does not approve or block the proposal.</span>
+</div>
+{% endif %}
+
+{% if latest_draft == 0 %}
+<div class="card">
+  <div class="empty-state">
+    <i data-lucide="sparkles"></i>
+    <div class="empty-state-title">No draft yet</div>
+    <div class="empty-state-hint">Run the normal AI pipeline (Skill 01–03) first; the heavy critique is a second pass on the latest draft.</div>
+  </div>
+</div>
+{% elif not report %}
+<div class="card">
+  <div class="empty-state">
+    <i data-lucide="shield-alert"></i>
+    <div class="empty-state-title">No heavy critique yet</div>
+    <div class="empty-state-hint">Click “Run Heavy Critique” above to run Skill 04 on draft version {{ latest_draft }}.</div>
+  </div>
+</div>
+{% else %}
+
+<div class="summary-strip">
+  <div class="stat"><span>Readiness</span><b>
+    {% if report.readiness_status == 'BLOCKED' %}<span class="pill pill--rejected">BLOCKED</span>
+    {% elif report.readiness_status == 'CONDITIONAL' %}<span class="pill pill--needs-revision">CONDITIONAL</span>
+    {% else %}<span class="pill pill--approved">READY FOR DIRECTOR/ITDSM REVIEW</span>{% endif %}
+  </b></div>
+  <div class="stat"><span>Major</span><b><span class="{% if maj %}pill-red{% else %}pill-green{% endif %}">{{ maj }}</span></b></div>
+  <div class="stat"><span>Minor</span><b><span class="pill-amber">{{ minr }}</span></b></div>
+  <div class="stat"><span>Draft v</span><b>{{ report.draft_version }}</b></div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">Executive synthesis</h2>
+  <p>{{ report.summary }}</p>
+  {% if report.kb_caveats %}<p class="muted"><strong>Knowledge-base caveats:</strong> {{ report.kb_caveats }}</p>{% endif %}
+  <p class="muted" style="font-size:var(--fs-xs)">
+    Skill 04 · provider {{ report.provider }}{% if report.is_simulated %} (simulated){% endif %}
+    · sha {{ report.skill_files_sha[:12] }}…
+    · run {{ report.created_at }} · triggered_by user #{{ report.triggered_by }}
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">Heavy findings</h2>
+  {% if findings %}
+  <div class="table-wrap">
+    <table>
+      <tr>
+        <th>ID</th><th>Severity</th><th>REQ / location</th>
+        <th>Category</th><th>Finding</th><th>Corrective action</th><th>Prior ref</th>
+      </tr>
+      {% for f in findings %}
+      <tr>
+        <td><code style="font-family:var(--font-mono);font-size:11px">{{ f.issue_id }}</code></td>
+        <td>{% if f.severity == 'MAJ' %}<span class="pill pill--rejected">MAJ</span>{% else %}<span class="pill pill--needs-revision">MIN</span>{% endif %}</td>
+        <td>{{ f.location }}</td>
+        <td>{{ f.category }}</td>
+        <td>{{ f.finding }}</td>
+        <td>{{ f.remediation }}</td>
+        <td>{{ f.prior_ref or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="check-circle"></i>
+    <div class="empty-state-title">No heavy findings</div>
+    <div class="empty-state-hint">The second pass found no heavy blockers.</div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<p class="muted">
+  <a class="btn-link" href="/proposals/{{ p.id }}/ai-result">View normal AI result (Skill 01–03)</a> ·
+  <a class="btn-link" href="/proposals/{{ p.id }}/critical-verification">Critical Verification (human)</a>
+</p>
+{% endblock %}

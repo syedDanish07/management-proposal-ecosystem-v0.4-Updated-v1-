@@ -84,7 +84,7 @@
         <td><strong>{{ p.title }}</strong></td>
         <td>{{ p.owner_name }}</td>
         <td class="muted">{{ (p.submitted_at or '—')[:10] }}</td>
-        <td><a href="/proposals/{{ p.id }}/critical-verification" class="btn btn-secondary" style="padding:5px 10px;font-size:12.5px">Open →</a></td>
+        <td style="white-space:nowrap"><a href="/proposals/{{ p.id }}/critical-verification" class="btn btn-secondary" style="padding:5px 10px;font-size:12.5px">Open →</a> <a href="/proposals/{{ p.id }}/heavy-critique" class="btn btn-secondary" style="padding:5px 10px;font-size:12.5px">Heavy Critique</a></td>
       </tr>
       {% endfor %}
     </table>

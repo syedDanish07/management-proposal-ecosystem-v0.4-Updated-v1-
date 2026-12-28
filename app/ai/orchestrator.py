@@ -1,6 +1,7 @@
 """Runs the three Skill Files through the configured AI provider and stores outputs."""
 from app.ai.skill_loader import load_skill_files
 from app.ai.providers.simulated import SimulatedProvider
+from app.ai.providers.gemini import GeminiProvider
 from app.database import utcnow
 
 
@@ -78,6 +79,11 @@ def _load_active_template(conn, template_key: str = DEFAULT_TEMPLATE_KEY) -> str
 
 def get_provider():
     # To connect a real provider later, return it here — no other changes needed.
+    import os, sys
+    if 'pytest' in sys.modules:
+        return SimulatedProvider()
+    if os.environ.get('GEMINI_API_KEY'):
+        return GeminiProvider()
     return SimulatedProvider()
 
 
@@ -118,3 +124,119 @@ def run_pipeline(conn, proposal_id: str) -> dict:
     )
     conn.commit()
     return {"version": next_version, "gate_status": report["gate_status"], "is_simulated": provider.is_simulated}
+
+
+def run_heavy_critique(conn, proposal_id: str, triggered_by: int) -> dict:
+    """Skill 04 — Heavy Critique (Director/ITDSM second pass).
+
+    Reads the latest draft_version produced by run_pipeline() plus prior Skill 02
+    findings and Skill 03 gate status for that version. Writes ONLY
+    heavy_critique_reports + heavy_critique_findings — never touches
+    critique_findings / verification_reports. Supersedes prior heavy reports for
+    the same proposal.
+    """
+    texts, combined_sha = load_skill_files(conn)
+    provider = get_provider()
+
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    if not p:
+        raise ValueError("proposal not found")
+
+    latest = conn.execute(
+        "SELECT COALESCE(MAX(version),0) AS v FROM draft_versions WHERE proposal_id=?",
+        (proposal_id,),
+    ).fetchone()["v"]
+    if latest == 0:
+        raise ValueError("no draft version yet; run Skill 01-03 pipeline first")
+
+    draft = conn.execute(
+        "SELECT content FROM draft_versions WHERE proposal_id=? AND version=?",
+        (proposal_id, latest),
+    ).fetchone()["content"]
+
+    answers = {r["req_code"]: r["answer"] for r in conn.execute(
+        "SELECT req_code, answer FROM proposal_answers WHERE proposal_id=?",
+        (proposal_id,),
+    ).fetchall()}
+
+    evidence = [dict(r) for r in conn.execute(
+        "SELECT req_code, kind, label, link_url, original_name FROM evidence WHERE proposal_id=?",
+        (proposal_id,),
+    ).fetchall()]
+
+    prior_findings = [dict(r) for r in conn.execute(
+        "SELECT * FROM critique_findings WHERE proposal_id=? AND draft_version=? ORDER BY id",
+        (proposal_id, latest),
+    ).fetchall()]
+
+    prior_report = conn.execute(
+        "SELECT gate_status FROM verification_reports WHERE proposal_id=? AND draft_version=? "
+        "AND superseded=0 ORDER BY id DESC LIMIT 1",
+        (proposal_id, latest),
+    ).fetchone()
+    prior_gate = prior_report["gate_status"] if prior_report else None
+
+    # Build the mandate string (title + every REQ answer + evidence summary)
+    mandate_lines = [f"Title: {p['title']}"]
+    for code in sorted(answers):
+        mandate_lines.append(f"{code}: {answers[code]}")
+    ev_bits = []
+    for e in evidence:
+        ev_bits.append(
+            f"{e['req_code']}:{e.get('label') or e.get('link_url') or e.get('original_name') or e['kind']}"
+        )
+    mandate_lines.append("Evidence: " + (", ".join(ev_bits) if ev_bits else "(none)"))
+    mandate = "\n".join(mandate_lines)
+
+    result = provider.heavy_critique(
+        draft, mandate, prior_findings, prior_gate,
+        texts["heavy_critique_skill_file_v0_1.md"],
+    )
+
+    # Supersede any previous heavy critique for this proposal
+    conn.execute(
+        "UPDATE heavy_critique_reports SET superseded=1 WHERE proposal_id=? AND superseded=0",
+        (proposal_id,),
+    )
+
+    cur = conn.execute(
+        "INSERT INTO heavy_critique_reports "
+        "(proposal_id, draft_version, readiness_status, summary, kb_caveats, "
+        " skill_files_sha, provider, is_simulated, triggered_by, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (
+            proposal_id, latest,
+            result["readiness_status"],
+            result["summary"],
+            result.get("kb_caveats", ""),
+            combined_sha,
+            provider.provider_id,
+            int(provider.is_simulated),
+            triggered_by,
+            utcnow(),
+        ),
+    )
+    report_id = cur.lastrowid
+
+    for f in result.get("findings", []):
+        conn.execute(
+            "INSERT INTO heavy_critique_findings "
+            "(report_id, proposal_id, issue_id, severity, location, category, "
+            " finding, remediation, prior_ref, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (
+                report_id, proposal_id,
+                f["issue_id"], f["severity"],
+                f.get("location", ""), f.get("category", ""),
+                f["finding"], f.get("remediation", ""),
+                f.get("prior_ref", ""), utcnow(),
+            ),
+        )
+
+    conn.commit()
+    return {
+        "report_id": report_id,
+        "readiness_status": result["readiness_status"],
+        "findings": len(result.get("findings", [])),
+        "is_simulated": provider.is_simulated,
+    }
