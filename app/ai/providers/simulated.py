@@ -96,6 +96,20 @@ class SimulatedProvider(AIProvider):
         if not monitoring:
             monitoring = req10[:400] + ("…" if len(req10) > 400 else "")
 
+        def _pct(base, tgt):
+            """Improvement % from baseline -> target. Handles %, RM, hours, incidents, plain ints."""
+            def _num(s):
+                s = str(s or "").strip()
+                s = s.replace(",", "").replace("RM", "").replace("%", "").strip()
+                try:
+                    return float(s.split()[0]) if s else None
+                except (ValueError, IndexError):
+                    return None
+            b, t = _num(base), _num(tgt)
+            if b is None or t is None or b == 0:
+                return "[To be confirmed]" if t is None or b is None else "+100pp (new)"
+            return f"{(t - b) / b * 100:+.0f}%"
+
         out = [
             "# KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT",
             "",
@@ -141,6 +155,7 @@ class SimulatedProvider(AIProvider):
             "*(Complete if the project involves policy or regulatory changes under the 7 RIA Elements.)*",
             "",
             f"- **Options Considered:** {req04}",
+            f"- **External Factors / Rules:** {v('REQ-05')}",
             f"- **Stakeholder Consultation:** {stakeholders or '[To be confirmed]'}",
             f"- **Recommended Option:** {preferred or '[To be confirmed]'}",
             "",
@@ -157,6 +172,8 @@ class SimulatedProvider(AIProvider):
             out.append("| Phase 2: Design | [To be confirmed] | [Agency] | [Month/Year] | [Status] |")
             out.append("| Phase 3: Rollout | [To be confirmed] | [Agency] | [Month/Year] | [Status] |")
 
+        out.append("")
+        out.append(f"**Resources available / needed:** {v('REQ-03')}")
         out += [
             "",
             "## 6. OUTCOMES & STRATEGIC IMPACT (BEFORE VS. AFTER)",
@@ -168,7 +185,7 @@ class SimulatedProvider(AIProvider):
         ]
         if baseline_rows:
             for name, base, tgt in baseline_rows:
-                out.append(f"| {name} | {base} | {tgt} | [To be confirmed] |")
+                out.append(f"| {name} | {base} | {tgt} | {_pct(base, tgt)} |")
         else:
             out.append("| Turnaround Time | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
             out.append("| Number of Steps | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
@@ -179,7 +196,7 @@ class SimulatedProvider(AIProvider):
             "**B. Contribution to Sarawak Government Objectives**",
             "",
             "- **Ease of Doing Business:** [To be confirmed]",
-            f"- **Economic Value:** {funding or total_cost or v('REQ-07')}",
+            f"- **Economic Value:** {((total_cost + ' (' + funding + ')') if total_cost and funding else (total_cost or funding or v('REQ-07')))}",
             "- **Social Well-Being:** [To be confirmed]",
             "- **Community Participation:** [To be confirmed]",
             "",

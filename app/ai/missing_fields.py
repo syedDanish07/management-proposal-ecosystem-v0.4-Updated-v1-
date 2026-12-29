@@ -15,7 +15,7 @@ def extract_after(text, marker, stops=()):
     for stop in stops:
         if stop in rest:
             rest = rest.split(stop, 1)[0]
-    return rest.strip()
+    return rest.strip(" ,.;\n")
 
 
 def parse_baseline_rows(req10: str):
