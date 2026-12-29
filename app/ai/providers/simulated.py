@@ -1,3 +1,4 @@
+import re
 """SIMULATED AI provider — NOT a real AI assessment.
 
 Produces clearly labelled simulated outputs so the pipeline can be exercised
@@ -58,14 +59,76 @@ class SimulatedProvider(AIProvider):
         return "\n".join(lines)
 
     def _draft_from_primary_template(self, inputs: dict, template_text: str, category_context: str = "") -> str:
-        """SIMULATED draft in the 7-section STIU/UTP KFA 2.0 Project Report format.
-        Uses headings from the active template; fills each section with placeholder content
-        derived from the requirement answers. Marked SIMULATED.
-        """
-        title = inputs.get("title", "Untitled")
+        """SIMULATED KFA 2.0 draft with real answer mapping."""
+        title = inputs.get("title") or "Untitled"
+        department = inputs.get("department") or ""
+        kfa_type = inputs.get("kfa_type") or ""
+        category_name = inputs.get("category_name") or ""
+
         def v(code):
-            val = inputs.get(code)
-            return val if val else "[Missing Data]"
+            return inputs.get(code) or "[Missing Data]"
+
+        def extract_after(text, marker, stops=()):
+            if not text or marker not in text:
+                return ""
+            rest = text.split(marker, 1)[1].lstrip(" :\n-")
+            for stop in stops:
+                if stop in rest:
+                    rest = rest.split(stop, 1)[0]
+            return rest.strip()
+
+        ministry = department or "[To be confirmed by author]"
+        kfa_cat = category_name or kfa_type or "[To be confirmed by author]"
+        project_lead = extract_after(v("REQ-06"), "managed by", ["supported by"]) or "[To be confirmed]"
+        impl_period = extract_after(v("REQ-09"), "proposed implementation period is", ["\n"]) or "[To be confirmed]"
+        if impl_period and not impl_period.endswith("."):
+            impl_period = impl_period.rstrip(".") + "."
+
+        req10 = v("REQ-10")
+        baseline_rows = []
+        for line in req10.splitlines():
+            s_line = line.strip()
+            if "|" in s_line and not s_line.startswith("Performance") and "---" not in s_line:
+                cells = [c.strip() for c in s_line.strip("|").split("|")]
+                if len(cells) >= 3 and cells[1] and cells[1] != "[To be confirmed]":
+                    baseline_rows.append(cells[:3])
+        if not baseline_rows:
+            for line in req10.splitlines():
+                s_line = line.strip()
+                m = re.match(
+                    r'^(.+?)\s+([\d.,]+%|RM[\d,]+|\d+\s*incidents?|\d+\s*hours(?:/month)?)\s+(.+)$',
+                    s_line,
+                )
+                if m and not s_line.lower().startswith("performance"):
+                    baseline_rows.append([m.group(1).strip(), m.group(2).strip(), m.group(3).strip()])
+
+        req04 = v("REQ-04")
+        preferred = extract_after(req04, "Preferred solution", ["Company A recommends", "\n\n"])
+
+        req08 = v("REQ-08")
+        stakeholders = extract_after(req08, "Affected stakeholders", ["Required approvals", "\n\n"])
+
+        req09 = v("REQ-09")
+        phases = []
+        for line in req09.splitlines():
+            s_line = line.strip()
+            if "|" in s_line:
+                cells = [c.strip() for c in s_line.strip("|").split("|")]
+                if len(cells) >= 2 and cells[0].lower().startswith("month"):
+                    phases.append((cells[0], cells[1]))
+            else:
+                m = re.match(r'^(Month\s+\d+)\s*[:\-]?\s+(.+)$', s_line, re.IGNORECASE)
+                if m:
+                    phases.append((m.group(1).strip(), m.group(2).strip()))
+
+        req07 = v("REQ-07")
+        funding = extract_after(req07, "Funding source", ["The Finance Manager", "\n\n"])
+        total_cost = extract_after(req07, "Total", ["\n"]) or ""
+
+        monitoring = extract_after(req10, "Testing and evaluation methods", ["The project will be considered", "\n\n"])
+        if not monitoring:
+            monitoring = req10[:400] + ("…" if len(req10) > 400 else "")
+
         out = [
             "# KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT",
             "",
@@ -79,43 +142,55 @@ class SimulatedProvider(AIProvider):
             "",
             "## 1. PROJECT PROFILE",
             "",
-            f"- **Ministry / Department / Agency:** [To be confirmed by author]",
+            f"- **Ministry / Department / Agency:** {ministry}",
             f"- **Project Title:** {title}",
-            f"- **KFA Category:** [Process Improvement / Regulatory Improvement — to be selected]",
-            f"- **PCDS 2030 Alignment:** [To be confirmed]",
-            f"- **Project Lead & UTP Team:** [To be confirmed]",
-            f"- **Implementation Period:** [To be confirmed]",
+            f"- **KFA Category:** {kfa_cat}",
+            "- **PCDS 2030 Alignment:** [To be confirmed]",
+            f"- **Project Lead & UTP Team:** {project_lead}",
+            f"- **Implementation Period:** {impl_period}",
             "",
             "## 2. PROBLEM STATEMENT & BASELINE DATA",
             "",
             f"- **Current Bottleneck:** {v('REQ-01')}",
-            f"- **Stakeholders Affected:** {v('REQ-08')}",
-            f"- **Baseline Metrics (Before):**",
-            f"  - Turnaround Time: [To be confirmed]",
-            f"  - Process Steps / Touchpoints: [To be confirmed]",
-            f"  - Compliance / Operational Cost: [To be confirmed]",
+            f"- **Stakeholders Affected:** {stakeholders or v('REQ-08')}",
+            "- **Baseline Metrics (Before):**",
+        ]
+        if baseline_rows:
+            for name, base, _tgt in baseline_rows:
+                out.append(f"  - {name}: {base}")
+        else:
+            out.append("  - Turnaround Time: [To be confirmed]")
+            out.append("  - Process Steps / Touchpoints: [To be confirmed]")
+            out.append("  - Compliance / Operational Cost: [To be confirmed]")
+
+        out += [
             "",
             "## 3. PROJECT OBJECTIVES",
             "",
-            f"1. {v('REQ-02')}",
-            f"2. [Insert measurable target aligned with agency KPIs]",
-            f"3. [Insert additional measurable target]",
+            v("REQ-02"),
             "",
             "## 4. REGULATORY IMPACT ANALYSIS (RIA) SUMMARY",
             "",
             "*(Complete if the project involves policy or regulatory changes under the 7 RIA Elements.)*",
             "",
-            f"- **Options Considered:** {v('REQ-04')}",
-            f"- **Stakeholder Consultation:** [To be confirmed]",
-            f"- **Recommended Option:** [To be confirmed]",
+            f"- **Options Considered:** {req04}",
+            f"- **Stakeholder Consultation:** {stakeholders or '[To be confirmed]'}",
+            f"- **Recommended Option:** {preferred or '[To be confirmed]'}",
             "",
             "## 5. IMPLEMENTATION & INTER-AGENCY COLLABORATION",
             "",
             "| Phase | Key Activities | Lead / Collaborating Agencies | Timeline | Status |",
             "| :--- | :--- | :--- | :--- | :--- |",
-            f"| Phase 1: Review | {v('REQ-04')} | [Agency] | {v('REQ-09')} | [Status] |",
-            f"| Phase 2: Design | [To be confirmed] | [Agency] | [Month/Year] | [Status] |",
-            f"| Phase 3: Rollout | [To be confirmed] | [Agency] | [Month/Year] | [Status] |",
+        ]
+        if phases:
+            for idx, (when, what) in enumerate(phases, 1):
+                out.append(f"| Phase {idx}: {what[:60]} | {what} | {project_lead} | {when} | Planned |")
+        else:
+            out.append("| Phase 1: Review | [To be confirmed] | [Agency] | [Month/Year] | [Status] |")
+            out.append("| Phase 2: Design | [To be confirmed] | [Agency] | [Month/Year] | [Status] |")
+            out.append("| Phase 3: Rollout | [To be confirmed] | [Agency] | [Month/Year] | [Status] |")
+
+        out += [
             "",
             "## 6. OUTCOMES & STRATEGIC IMPACT (BEFORE VS. AFTER)",
             "",
@@ -123,35 +198,38 @@ class SimulatedProvider(AIProvider):
             "",
             "| Indicator | Before (Baseline) | After (Achievement) | Improvement (%) |",
             "| :--- | :--- | :--- | :--- |",
-            "| Turnaround Time | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
-            "| Number of Steps | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
-            "| Cost Savings | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
+        ]
+        if baseline_rows:
+            for name, base, tgt in baseline_rows:
+                out.append(f"| {name} | {base} | {tgt} | [To be confirmed] |")
+        else:
+            out.append("| Turnaround Time | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
+            out.append("| Number of Steps | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
+            out.append("| Cost Savings | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
+
+        out += [
             "",
             "**B. Contribution to Sarawak Government Objectives**",
             "",
-            f"- **Ease of Doing Business:** [To be confirmed]",
-            f"- **Economic Value:** {v('REQ-07')}",
-            f"- **Social Well-Being:** [To be confirmed]",
-            f"- **Community Participation:** [To be confirmed]",
+            "- **Ease of Doing Business:** [To be confirmed]",
+            f"- **Economic Value:** {funding or total_cost or v('REQ-07')}",
+            "- **Social Well-Being:** [To be confirmed]",
+            "- **Community Participation:** [To be confirmed]",
             "",
             "## 7. SUSTAINABILITY & NEXT STEPS",
             "",
-            f"- **Monitoring Mechanism:** {v('REQ-10')}",
-            f"- **Replication Potential:** [To be confirmed]",
+            f"- **Monitoring Mechanism:** {monitoring}",
+            "- **Replication Potential:** [To be confirmed]",
             "",
             "---",
             "",
             "> **SIMULATED — NOT A REAL AI ASSESSMENT.** This draft follows the 7-section STIU/UTP KFA 2.0 Project Report template. All [To be confirmed] items require human input.",
         ]
-        if category_context and category_context.strip():
-            out.append("")
-            out.append("---")
-            out.append("")
-            out.append("## Category Reference Material")
-            out.append("")
-            out.append(category_context)
-        return "\n".join(out)
 
+        if category_context and category_context.strip():
+            out += ["", "---", "", "## Category Reference Material", "", category_context]
+
+        return "\n".join(out)
 
     def critique(self, draft: str, mandate: str, skill_text: str, kb_context: str = "") -> list[dict]:
         findings = []

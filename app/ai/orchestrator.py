@@ -107,7 +107,20 @@ def run_pipeline(conn, proposal_id: str) -> dict:
     answers = {r["req_code"]: r["answer"] for r in conn.execute(
         "SELECT req_code, answer FROM proposal_answers WHERE proposal_id=?", (proposal_id,)
     ).fetchall()}
-    inputs = {"title": p["title"], **answers}
+    _dept = p["department"] if "department" in p.keys() and p["department"] else ""
+    _kfa = p["kfa_type"] if "kfa_type" in p.keys() and p["kfa_type"] else ""
+    _cat = ""
+    if "category_id" in p.keys() and p["category_id"]:
+        _row = conn.execute("SELECT name FROM categories WHERE id=?", (p["category_id"],)).fetchone()
+        if _row:
+            _cat = _row["name"] or ""
+    inputs = {
+        "title": p["title"],
+        "department": _dept,
+        "kfa_type": _kfa,
+        "category_name": _cat,
+        **answers,
+    }
 
     template_text = _load_active_template(conn)
     category_context = _load_category_context(conn, p["category_id"] if "category_id" in p.keys() else None)
