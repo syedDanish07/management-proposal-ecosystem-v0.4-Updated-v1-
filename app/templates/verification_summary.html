@@ -24,6 +24,38 @@
 </div>
 
 <div class="card">
+  <div class="card-header"><h3>Outstanding Fields <span class="muted" style="font-weight:400">({{ missing|length }})</span></h3></div>
+  {% if missing %}
+    {% set groups = {
+      'unanswered_req': ('Unanswered questions', 'Author must complete the REQ answer'),
+      'profile_empty': ('Missing profile fields', 'Fill in proposal metadata'),
+      'no_question': ('Fields with no questionnaire question', 'No REQ covers this — author fills manually'),
+      'computed': ('Derived fields', 'Computable from REQ-10 baseline'),
+      'unmapped_req': ('Answered but not shown in draft', 'REQ answered but has no KFA section')
+    } %}
+    {% for kind, (heading, hint) in groups.items() %}
+      {% set items = missing | selectattr('kind', 'equalto', kind) | list %}
+      {% if items %}
+        <h4 style="margin-top:12px">{{ heading }} <span class="muted" style="font-weight:400">({{ items|length }})</span></h4>
+        <div class="table-wrap"><table>
+          <tr><th>Section</th><th>Field</th><th>REQ</th><th>What to do</th></tr>
+          {% for m in items %}
+            <tr>
+              <td>{% if m.section %}§{{ m.section }}{% else %}—{% endif %}</td>
+              <td>{{ m.field }}</td>
+              <td>{% if m.req_code %}<code>{{ m.req_code }}</code>{% else %}—{% endif %}</td>
+              <td class="muted">{{ hint }}</td>
+            </tr>
+          {% endfor %}
+        </table></div>
+      {% endif %}
+    {% endfor %}
+  {% else %}
+    <p class="muted">No outstanding fields — all KFA sections resolved.</p>
+  {% endif %}
+</div>
+
+<div class="card">
   <div class="card-header"><h3>Critical Verification Records</h3></div>
   {% if cvs %}
     <div class="table-wrap"><table>

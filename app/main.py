@@ -1962,9 +1962,13 @@ def verification_summary_page(proposal_id: str, request: Request):
     if not ok: conn.close(); raise HTTPException(403, "Forbidden")
     vr = conn.execute("SELECT * FROM verification_reports WHERE proposal_id=? ORDER BY id DESC LIMIT 1", (proposal_id,)).fetchone()
     cvs = conn.execute("SELECT * FROM critical_verifications WHERE proposal_id=? ORDER BY id DESC", (proposal_id,)).fetchall()
+    import json
+    _checklist = json.loads(vr["checklist_json"]) if vr and vr["checklist_json"] else {}
+    missing = _checklist.get("missing_fields", [])
     conn.close()
     return render(request, "verification_summary.html", f"Verification Summary {proposal_id}",
-                  user=user, p=p, vr=dict(vr) if vr else None, cvs=[dict(c) for c in cvs])
+                  user=user, p=p, vr=dict(vr) if vr else None, cvs=[dict(c) for c in cvs],
+                  missing=missing)
 
 
 @app.get("/proposals/{proposal_id}/proposal-content")
