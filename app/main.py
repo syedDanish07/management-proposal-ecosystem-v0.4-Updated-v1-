@@ -1185,6 +1185,63 @@ def heavy_critique_run(proposal_id: str, request: Request, csrf_token: str = For
     return RedirectResponse(f"/proposals/{proposal_id}/heavy-critique?run=1", status_code=303)
 
 
+@app.get("/proposals/{proposal_id}/management-report")
+def management_report_page(proposal_id: str, request: Request):
+    conn = get_db()
+    user = get_current_user(request, conn)
+    require_role(user, ["director", "itdsm"])
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    if not p:
+        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
+    from app.management_report import build_report
+    try:
+        report = build_report(conn, proposal_id)
+    except ValueError:
+        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
+    conn.close()
+    return render(request, "management_report.html", f"Management Report {proposal_id}",
+                  user=user, p=dict(p), report=report)
+
+
+@app.get("/proposals/{proposal_id}/management-report.md")
+def management_report_md(proposal_id: str, request: Request):
+    conn = get_db()
+    user = get_current_user(request, conn)
+    require_role(user, ["director", "itdsm"])
+    from app.management_report import build_report
+    try:
+        report = build_report(conn, proposal_id)
+    except ValueError:
+        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
+    conn.close()
+    p = report["proposal"]
+    lines = [
+        f"# Management Report — {p['title']}", "",
+        f"**Proposal ID:** {p['id']}",
+        f"**Draft version:** v{report['draft_version']}",
+        f"**Readiness:** {report['readiness'] or 'n/a'}", "",
+        "## 1. Executive Summary", report["executive_summary"], "",
+        "## 2. Proposal Background & Objectives",
+        f"- Problem (REQ-01): {report['answers'].get('REQ-01') or '(not supplied)'}",
+        f"- Objective (REQ-02): {report['answers'].get('REQ-02') or '(not supplied)'}", "",
+        "## 3. Assessment Methodology",
+        "- Skills: Skill 01 → Skill 02 → Skill 03 → Skill 04",
+        f"- Provider: {report['heavy']['provider'] if report['heavy'] else 'n/a'}",
+        f"- KB documents: {report['kb']['documents']}", "",
+        "## 5. Evidence & Findings",
+    ]
+    for f in report["findings"]:
+        lines.append(f"- [{f['severity']}] {f['issue_id']} ({f['location']}): {f['finding']} — {f['remediation']}" + (f" [KB: {f['source_ref']}]" if f.get('source_ref') else ""))
+    for f in report["hc_findings"]:
+        lines.append(f"- [{f['severity']}] {f['issue_id']}: {f['finding']} — {f['remediation']}")
+    lines += ["", "## 9. Recommendation", report["recommendation"], "", "## 10. References (KB)"]
+    for r in report["kb_refs"]:
+        lines.append(f"- {r['ref']} (cited {r['count']}x)")
+    from fastapi.responses import Response
+    return Response(content="\n".join(lines) + "\n", media_type="text/markdown",
+                    headers={"Content-Disposition": f'attachment; filename="management-report-{proposal_id}.md"'})
+
+
 @app.get("/admin/users")
 def admin_users_page(request: Request):
     conn = get_db()

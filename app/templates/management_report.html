@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Management Report <span class="muted" style="font-size:var(--fs-sm);font-weight:400">Skill 05 — Director / ITDSM</span></h1>
+    <p class="muted">
+      <strong>{{ p.title }}</strong>
+      · <code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code>
+      · Draft v{{ report.draft_version }}
+    </p>
+  </div>
+  <div>
+    <a class="btn-link" href="/proposals/{{ p.id }}/management-report.md">Download Markdown</a>
+  </div>
+</div>
+
+{% if report.heavy and report.heavy.is_simulated %}
+<div class="flash flash--warn" role="status" style="display:flex;align-items:center;gap:8px">
+  <i data-lucide="alert-triangle"></i>
+  <span><strong>SIMULATED ASSESSMENT.</strong> The underlying AI run was simulated; this report packages the current assessment records. It is advisory and does not approve the proposal.</span>
+</div>
+{% endif %}
+
+{% if report.draft_version == 0 %}
+<div class="card">
+  <div class="empty-state">
+    <i data-lucide="sparkles"></i>
+    <div class="empty-state-title">No assessment data yet</div>
+    <div class="empty-state-hint">Run the AI pipeline (Skill 01–03) and Heavy Critique (Skill 04) first.</div>
+  </div>
+</div>
+{% else %}
+
+<div class="summary-strip">
+  <div class="stat"><span>Readiness</span><b>
+    {% if report.readiness == 'BLOCKED' %}<span class="pill pill--rejected">BLOCKED</span>
+    {% elif report.readiness == 'CONDITIONAL' %}<span class="pill pill--needs-revision">CONDITIONAL</span>
+    {% elif report.readiness %}<span class="pill pill--approved">{{ report.readiness }}</span>
+    {% else %}<span class="pill">n/a</span>{% endif %}
+  </b></div>
+  <div class="stat"><span>Skill 02 findings</span><b><span class="{% if report.maj_count %}pill-red{% else %}pill-green{% endif %}">{{ report.maj_count }}</span> MAJ / {{ report.min_count }} MIN</b></div>
+  <div class="stat"><span>Skill 04 findings</span><b>{{ report.hc_maj_count }} MAJ / {{ report.hc_min_count }} MIN</b></div>
+  <div class="stat"><span>KB docs</span><b>{{ report.kb.documents }}</b></div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">1. Executive Summary</h2>
+  <p>{{ report.executive_summary }}</p>
+  <p class="muted"><strong>Recommendation:</strong> {{ report.recommendation }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">2. Proposal Background &amp; Objectives</h2>
+  <p><strong>Problem statement (REQ-01):</strong> {{ report.answers.get('REQ-01') or '(not supplied)' }}</p>
+  <p><strong>Objective (REQ-02):</strong> {{ report.answers.get('REQ-02') or '(not supplied)' }}</p>
+  <p><strong>Strategy (REQ-04):</strong> {{ report.answers.get('REQ-04') or '(not supplied)' }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">3. Assessment Methodology</h2>
+  <ul>
+    <li><strong>Skills applied:</strong> Skill 01 Drafting → Skill 02 Critique → Skill 03 Verification{% if report.heavy %} → Skill 04 Heavy Critique{% endif %}</li>
+    <li><strong>Draft version assessed:</strong> v{{ report.draft_version }}</li>
+    <li><strong>Provider:</strong> {{ report.heavy.provider if report.heavy else 'n/a' }}{% if report.heavy and report.heavy.is_simulated %} (simulated){% endif %}</li>
+    <li><strong>Knowledge Base:</strong> {{ report.kb.documents }} documents / {{ report.kb.versions }} versions loaded</li>
+    <li><strong>Verification gate (Skill 03):</strong> {{ report.gate_status or 'n/a' }}</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">4. Applicable Requirements (REQ-01 to REQ-10)</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>REQ</th><th>Answer supplied</th><th>Evidence attached</th></tr>
+      {% for code in ['REQ-01','REQ-02','REQ-03','REQ-04','REQ-05','REQ-06','REQ-07','REQ-08','REQ-09','REQ-10'] %}
+      <tr>
+        <td><code>{{ code }}</code></td>
+        <td>{% if report.answers.get(code) %}Yes{% else %}<span class="pill pill--needs-revision">missing</span>{% endif %}</td>
+        <td>{% set ev = report.evidence | selectattr('req_code','equalto',code) | list %}{% if ev %}{{ ev|length }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">5. Evidence &amp; Findings</h2>
+  {% if report.findings %}
+  <h3>Skill 02 — Critique findings</h3>
+  <div class="table-wrap">
+    <table>
+      <tr><th>ID</th><th>Severity</th><th>Location</th><th>Finding</th><th>Corrective action</th><th>KB source</th></tr>
+      {% for f in report.findings %}
+      <tr>
+        <td><code>{{ f.issue_id }}</code></td>
+        <td>{% if f.severity == 'MAJ' %}<span class="pill pill--rejected">MAJ</span>{% else %}<span class="pill pill--needs-revision">MIN</span>{% endif %}</td>
+        <td>{{ f.location }}</td>
+        <td>{{ f.finding }}</td>
+        <td>{{ f.remediation }}</td>
+        <td>{{ f.source_ref or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}<p class="muted">No Skill 02 findings recorded.</p>{% endif %}
+
+  {% if report.hc_findings %}
+  <h3 style="margin-top:16px">Skill 04 — Heavy Critique findings</h3>
+  <div class="table-wrap">
+    <table>
+      <tr><th>ID</th><th>Severity</th><th>Location</th><th>Finding</th><th>Corrective action</th><th>Prior ref</th></tr>
+      {% for f in report.hc_findings %}
+      <tr>
+        <td><code>{{ f.issue_id }}</code></td>
+        <td>{% if f.severity == 'MAJ' %}<span class="pill pill--rejected">MAJ</span>{% else %}<span class="pill pill--needs-revision">MIN</span>{% endif %}</td>
+        <td>{{ f.location }}</td>
+        <td>{{ f.finding }}</td>
+        <td>{{ f.remediation }}</td>
+        <td>{{ f.prior_ref or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}<p class="muted">No Skill 04 findings recorded.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">6. Compliance Gaps</h2>
+  <ul>
+    {% for f in report.findings if f.severity == 'MAJ' %}
+    <li>{{ f.issue_id }} — {{ f.finding }}</li>
+    {% endfor %}
+    {% for f in report.hc_findings if f.severity == 'MAJ' %}
+    <li>{{ f.issue_id }} — {{ f.finding }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">7. Financial &amp; Resource Implications</h2>
+  <p><strong>Cost &amp; funding (REQ-07):</strong> {{ report.answers.get('REQ-07') or '(not supplied)' }}</p>
+  <p><strong>Resources (REQ-03):</strong> {{ report.answers.get('REQ-03') or '(not supplied)' }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">8. Risks</h2>
+  <p><strong>Timeline (REQ-09):</strong> {{ report.answers.get('REQ-09') or '(not supplied)' }}</p>
+  <p><strong>External factors (REQ-05):</strong> {{ report.answers.get('REQ-05') or '(not supplied)' }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">9. Recommendations &amp; Decision Considerations</h2>
+  <p>{{ report.recommendation }}</p>
+  <p class="muted">Human management retains decision authority. This report is advisory and does not approve the proposal.</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">10. References (Knowledge Base)</h2>
+  {% if report.kb_refs %}
+  <ul>{% for r in report.kb_refs %}<li><code>{{ r.ref }}</code> — cited {{ r.count }} time(s)</li>{% endfor %}</ul>
+  {% else %}<p class="muted">No KB source references were recorded in the findings.</p>{% endif %}
+</div>
+
+{% endif %}
+
+<p class="muted">
+  <a class="btn-link" href="/proposals/{{ p.id }}/heavy-critique">Heavy Critique</a> ·
+  <a class="btn-link" href="/proposals/{{ p.id }}/ai-result">Normal AI result</a> ·
+  <a class="btn-link" href="/proposals/{{ p.id }}/critical-verification">Critical Verification</a>
+</p>
+{% endblock %}
