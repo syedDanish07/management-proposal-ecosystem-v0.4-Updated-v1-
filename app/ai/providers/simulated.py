@@ -1,4 +1,5 @@
 import re
+from app.ai.missing_fields import extract_after, parse_baseline_rows, parse_phases
 """SIMULATED AI provider — NOT a real AI assessment.
 
 Produces clearly labelled simulated outputs so the pipeline can be exercised
@@ -68,15 +69,6 @@ class SimulatedProvider(AIProvider):
         def v(code):
             return inputs.get(code) or "[Missing Data]"
 
-        def extract_after(text, marker, stops=()):
-            if not text or marker not in text:
-                return ""
-            rest = text.split(marker, 1)[1].lstrip(" :\n-")
-            for stop in stops:
-                if stop in rest:
-                    rest = rest.split(stop, 1)[0]
-            return rest.strip()
-
         ministry = department or "[To be confirmed by author]"
         kfa_cat = category_name or kfa_type or "[To be confirmed by author]"
         project_lead = extract_after(v("REQ-06"), "managed by", ["supported by"]) or "[To be confirmed]"
@@ -85,22 +77,7 @@ class SimulatedProvider(AIProvider):
             impl_period = impl_period.rstrip(".") + "."
 
         req10 = v("REQ-10")
-        baseline_rows = []
-        for line in req10.splitlines():
-            s_line = line.strip()
-            if "|" in s_line and not s_line.startswith("Performance") and "---" not in s_line:
-                cells = [c.strip() for c in s_line.strip("|").split("|")]
-                if len(cells) >= 3 and cells[1] and cells[1] != "[To be confirmed]":
-                    baseline_rows.append(cells[:3])
-        if not baseline_rows:
-            for line in req10.splitlines():
-                s_line = line.strip()
-                m = re.match(
-                    r'^(.+?)\s+([\d.,]+%|RM[\d,]+|\d+\s*incidents?|\d+\s*hours(?:/month)?)\s+(.+)$',
-                    s_line,
-                )
-                if m and not s_line.lower().startswith("performance"):
-                    baseline_rows.append([m.group(1).strip(), m.group(2).strip(), m.group(3).strip()])
+        baseline_rows = parse_baseline_rows(req10)
 
         req04 = v("REQ-04")
         preferred = extract_after(req04, "Preferred solution", ["Company A recommends", "\n\n"])
@@ -109,17 +86,7 @@ class SimulatedProvider(AIProvider):
         stakeholders = extract_after(req08, "Affected stakeholders", ["Required approvals", "\n\n"])
 
         req09 = v("REQ-09")
-        phases = []
-        for line in req09.splitlines():
-            s_line = line.strip()
-            if "|" in s_line:
-                cells = [c.strip() for c in s_line.strip("|").split("|")]
-                if len(cells) >= 2 and cells[0].lower().startswith("month"):
-                    phases.append((cells[0], cells[1]))
-            else:
-                m = re.match(r'^(Month\s+\d+)\s*[:\-]?\s+(.+)$', s_line, re.IGNORECASE)
-                if m:
-                    phases.append((m.group(1).strip(), m.group(2).strip()))
+        phases = parse_phases(req09)
 
         req07 = v("REQ-07")
         funding = extract_after(req07, "Funding source", ["The Finance Manager", "\n\n"])

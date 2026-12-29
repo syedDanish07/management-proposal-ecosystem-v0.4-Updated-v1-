@@ -130,6 +130,9 @@ def run_pipeline(conn, proposal_id: str) -> dict:
     findings = provider.critique(draft, p["title"], texts["critique_skill_file_v0_1.md"], kb_context)
     findings = findings + _quality_findings(conn, proposal_id, answers)
     report = provider.verify_and_format(draft, findings, texts["formatting_verification_skill_file_v0_1.md"], kb_context)
+    from app.ai.missing_fields import detect_missing
+    missing_fields = detect_missing(inputs)
+    report["checklist"]["missing_fields"] = missing_fields
 
     next_version = (conn.execute(
         "SELECT COALESCE(MAX(version),0)+1 AS v FROM draft_versions WHERE proposal_id=?", (proposal_id,)
@@ -150,7 +153,7 @@ def run_pipeline(conn, proposal_id: str) -> dict:
          json.dumps(report["checklist"]), json.dumps(report["directives"]), int(provider.is_simulated), utcnow()),
     )
     conn.commit()
-    return {"version": next_version, "gate_status": report["gate_status"], "is_simulated": provider.is_simulated}
+    return {"version": next_version, "gate_status": report["gate_status"], "is_simulated": provider.is_simulated, "missing_fields": missing_fields}
 
 
 def run_heavy_critique(conn, proposal_id: str, triggered_by: int) -> dict:
