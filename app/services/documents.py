@@ -90,6 +90,9 @@ def _parse_markdown_blocks(md):
 
 def _build_lines(data):
     """Yield block tuples for the whole document (pages + answers + draft + reviews)."""
+    if data.get("blocks"):
+        yield from data["blocks"]
+        return
     p = data["p"]
     yield ("h1", "Management Proposal")
     yield ("p", _status_banner(p))

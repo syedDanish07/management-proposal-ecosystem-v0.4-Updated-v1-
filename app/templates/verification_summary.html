@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Verification Summary <span class="muted" style="font-size:var(--fs-sm);font-weight:400">Part 2 of 2</span></h1>
+    <p class="muted"><strong>{{ p.title }}</strong> · <code>{{ p.id }}</code></p>
+  </div>
+  <div style="display:flex; gap:6px; flex-wrap:wrap">
+    <a class="btn btn-secondary" href="/proposals/{{ p.id }}/verification-summary.pdf"><i data-lucide="download"></i>PDF</a>
+    <a class="btn btn-secondary" href="/proposals/{{ p.id }}/verification-summary.docx"><i data-lucide="file-text"></i>DOCX</a>
+    <a class="btn btn-secondary" href="/proposals/{{ p.id }}/verification-summary.md"><i data-lucide="file-code"></i>MD</a>
+    <a class="btn btn-secondary" href="/proposals/{{ p.id }}/management-report"><i data-lucide="arrow-left"></i>Part 1: KFA Draft</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3>AI Gate Status</h3></div>
+  {% if vr %}
+    <p><span class="pill pill--muted">{{ vr.gate_status }}</span></p>
+    <p>{{ vr.summary or 'No summary recorded.' }}</p>
+  {% else %}
+    <p class="muted">No verification report yet.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header"><h3>Critical Verification Records</h3></div>
+  {% if cvs %}
+    <div class="table-wrap"><table>
+      <tr><th>When</th><th>Role</th><th>Decision</th><th>Comments</th></tr>
+      {% for cv in cvs %}
+        <tr>
+          <td class="muted">{{ cv.created_at }}</td>
+          <td>{{ cv.verifier_role }}</td>
+          <td><span class="pill pill--muted">{{ cv.decision }}</span></td>
+          <td>{{ cv.comments or '—' }}</td>
+        </tr>
+      {% endfor %}
+    </table></div>
+  {% else %}
+    <p class="muted">No CV records yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Proposal {{ p.id }}</h1>
+
 {% if summary %}
 <div class="card" style="border-color:#86efac;background:#f0fdf4">
   <h2>Verification summary</h2>
   <p>{{ summary }}</p>
 </div>
 {% endif %}
+
 <div class="card">
   <p><strong>Title:</strong> {{ p.title }}</p>
   <p><strong>Department:</strong> {{ p.department }}</p>
@@ -14,12 +16,56 @@
   <p><strong>Status:</strong> {{ p.status | status_label }}</p>
   <p><strong>Assigned reviewer:</strong> {{ p.reviewer_name or 'Unassigned' }}</p>
   <p>
-    <strong>Documents:</strong>
-    <a class="action-link" href="/proposals/{{ p.id }}/document.pdf">Download PDF</a> ·
-    <a class="action-link" href="/proposals/{{ p.id }}/document.docx">Download DOCX</a>
+    <strong>Status flag:</strong>
     {% if p.status == 'Approved' %}<span class="badge role-employee">VERIFIED</span>{% else %}<span class="muted">DRAFT — NOT VERIFIED</span>{% endif %}
   </p>
 </div>
+
+<div class="card">
+  <h3>Proposal Content</h3>
+  <p class="muted">The 10 REQ answers and evidence submitted by the employee.</p>
+  <p>
+    <a class="action-link" href="/proposals/{{ p.id }}/proposal-content">View Page</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/proposal-content.pdf">Download PDF</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/proposal-content.docx">Download DOCX</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/proposal-content.md">Download MD</a>
+  </p>
+</div>
+
+<div class="card">
+  <h3>Management Report — KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT</h3>
+  <p class="muted">The KFA 2.0 Draft only.</p>
+  <p>
+    <a class="action-link" href="/proposals/{{ p.id }}/management-report">View Page</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/management-report.pdf">Download PDF</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/management-report.docx">Download DOCX</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/management-report.md">Download MD</a>
+  </p>
+</div>
+
+{% if user and user.role in ('director', 'itdsm') %}
+<div class="card">
+  <h3>Verification Summary</h3>
+  <p class="muted">AI gate status and Critical Verification records only.</p>
+  <p>
+    <a class="action-link" href="/proposals/{{ p.id }}/verification-summary">View Page</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/verification-summary.pdf">Download PDF</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/verification-summary.docx">Download DOCX</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/verification-summary.md">Download MD</a>
+  </p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Template with Answers</h3>
+  <p class="muted">KFA 2.0 template merged with the employee's answers.</p>
+  <p>
+    <a class="action-link" href="/proposals/{{ p.id }}/template-with-answers.pdf">Download PDF</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/template-with-answers.docx">Download DOCX</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/template-with-answers.md">Download MD</a>
+  </p>
+</div>
+
 <div class="card">
   <h3>Review decisions</h3>
   <table>

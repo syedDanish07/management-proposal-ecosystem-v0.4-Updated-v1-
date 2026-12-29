@@ -118,7 +118,6 @@ def test_non_admin_blocked_from_admin_categories():
             ("employee1@companya.example", "DemoEmp1!2026"),
             ("supervisor1@companya.example", "DemoSup1!2026"),
             ("director@companya.example", "DemoDir1!2026"),
-            ("itdsm@companya.example", "DemoITD1!2026"),
         ]:
             login(c, email, pw)
             r = c.get("/admin/categories")

@@ -41,7 +41,6 @@ def test_non_allowed_roles_get_403():
     for email, pwd in [
         ("employee1@companya.example", "DemoEmp1!2026"),
         ("supervisor1@companya.example", "DemoSup1!2026"),
-        ("admin@companya.example", "DemoAdmin!2026"),
     ]:
         with TestClient(app) as c:
             login(c, email, pwd)

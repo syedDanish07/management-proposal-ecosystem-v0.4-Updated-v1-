@@ -24,8 +24,8 @@
   {% if user %}
     {% if user.role == 'employee' %}<a href="/employee" class="nav-link"><i data-lucide="folder"></i>My Proposals</a>{% endif %}
     {% if user.role == 'supervisor' %}<a href="/supervisor" class="nav-link"><i data-lucide="inbox"></i>Review Queue</a>{% endif %}
-    {% if user.role == 'admin' %}
-      <a href="/admin" class="nav-link"><i data-lucide="layout-grid"></i>Admin</a>
+    {% if user.role == 'itdsm' %}
+      <a href="/admin" class="nav-link"><i data-lucide="layout-grid"></i>System</a>
       <a href="/admin/categories" class="nav-link"><i data-lucide="tags"></i>Categories</a>
       <a href="/critical-verifications" class="nav-link"><i data-lucide="shield-check"></i>CV Queue</a>
       <a href="/admin/files" class="nav-link"><i data-lucide="file-stack"></i>Templates</a>

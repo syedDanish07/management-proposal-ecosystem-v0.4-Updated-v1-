@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Proposal Content <span class="muted" style="font-size:var(--fs-sm);font-weight:400">10 Questions + Evidence</span></h1>
+    <p class="muted"><strong>{{ p.title }}</strong> · <code>{{ p.id }}</code></p>
+  </div>
+  <div style="display:flex; gap:6px; flex-wrap:wrap">
+    <a class="btn btn-secondary" href="/proposals/{{ p.id }}/proposal-content.pdf"><i data-lucide="download"></i>PDF</a>
+    <a class="btn btn-secondary" href="/proposals/{{ p.id }}/proposal-content.docx"><i data-lucide="file-text"></i>DOCX</a>
+    <a class="btn btn-secondary" href="/proposals/{{ p.id }}/proposal-content.md"><i data-lucide="file-code"></i>MD</a>
+    <a class="btn btn-secondary" href="/proposals/{{ p.id }}/template-with-answers.pdf"><i data-lucide="download"></i>Template w/ Answers PDF</a>
+  </div>
+</div>
+
+{% for code, ans in pc.answers.items() %}
+<div class="card">
+  <h3>{{ code }}</h3>
+  <p>{{ ans or '(no answer)' }}</p>
+</div>
+{% endfor %}
+{% endblock %}

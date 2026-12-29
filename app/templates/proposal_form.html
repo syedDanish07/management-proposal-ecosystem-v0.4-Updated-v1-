@@ -83,6 +83,8 @@
 {% set answered = rows|selectattr('answer')|list|length %}
 {% set with_ev = rows|selectattr('evidence')|list|length %}
 {% set missing = [] %}
+
+<!-- Requirement cards (outside outer form so inline evidence forms can exist) -->
 {% for r in rows %}{% if r.requirement_type == 'Mandatory' and not r.answer %}{% set _ = missing.append(r.code) %}{% endif %}
 {% endfor %}
 
@@ -118,7 +120,7 @@
     </select>
   </div>
   <div class="action-bar action-bar--bottom">
-    <button class="btn" type="submit"><i data-lucide="save"></i>Save answers</button>
+    <button class="btn" type="submit" form="editForm"><i data-lucide="save"></i>Save answers</button>
   </div>
 </form>
   {% for r in rows %}

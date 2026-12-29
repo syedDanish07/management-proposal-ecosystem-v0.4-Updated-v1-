@@ -1,3 +1,4 @@
+import markdown as md_lib
 from dotenv import load_dotenv
 load_dotenv()
 import time
@@ -120,7 +121,7 @@ def home(request: Request):
     conn.close()
     if not user:
         return RedirectResponse("/login", status_code=303)
-    target = {"employee": "/employee", "supervisor": "/supervisor", "admin": "/admin", "director": "/director", "itdsm": "/itdsm"}[user["role"]]
+    target = {"employee": "/employee", "supervisor": "/supervisor", "director": "/director", "itdsm": "/itdsm"}[user["role"]]
     return RedirectResponse(target, status_code=303)
 
 
@@ -164,7 +165,7 @@ def login_submit(request: Request, email: str = Form(...), password: str = Form(
     token, csrf = make_session_cookie(row["id"])
     audit(conn, row["id"], "LOGIN", "user", str(row["id"]))
     conn.close()
-    target = {"employee": "/employee", "supervisor": "/supervisor", "admin": "/admin", "director": "/director", "itdsm": "/itdsm"}[row["role"]]
+    target = {"employee": "/employee", "supervisor": "/supervisor", "director": "/director", "itdsm": "/itdsm"}[row["role"]]
     resp = RedirectResponse(target, status_code=303)
     resp.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=settings.SESSION_HTTPS_ONLY, max_age=settings.SESSION_MAX_AGE_SECONDS)
     return resp
@@ -341,7 +342,7 @@ def supervisor_decision(proposal_id: str, request: Request, decision: str = Form
         # Phase 4.1: Verified → Pending Critical Verification. Snapshot moved to Approved (Phase 4.7).
         notify(conn, p["owner_id"], proposal_id, "DECISION", f"Proposal {proposal_id} is now Under Review.")
         # Notify ITDSM, Director, Admin — they do Critical Verification
-        cv_users = conn.execute("SELECT id FROM users WHERE role IN ('itdsm','director','admin') AND active=1").fetchall()
+        cv_users = conn.execute("SELECT id FROM users WHERE role IN ('itdsm','director') AND active=1").fetchall()
         for r_user in cv_users:
             notify(conn, r_user["id"], proposal_id, "CRITICAL_VERIFICATION", f"Proposal {proposal_id} ({p['title']}) is ready for Critical Verification.")
     else:
@@ -357,7 +358,7 @@ def supervisor_decision(proposal_id: str, request: Request, decision: str = Form
 def critical_verifications_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm", "director", "admin"])
+    require_role(user, ["itdsm", "director"])
     proposals = [dict(r) for r in conn.execute(
         "SELECT p.*, u.display_name AS owner_name FROM proposals p "
         "JOIN users u ON u.id=p.owner_id "
@@ -371,7 +372,7 @@ def critical_verifications_page(request: Request):
 def proposal_critical_verification(proposal_id: str, request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm", "director", "admin"])
+    require_role(user, ["itdsm", "director"])
     p = conn.execute("SELECT p.*, u.display_name, u.email, u.department AS owner_dept "
                      "FROM proposals p JOIN users u ON u.id=p.owner_id WHERE p.id=?",
                      (proposal_id,)).fetchone()
@@ -402,7 +403,7 @@ def proposal_critical_verification_record(proposal_id: str, request: Request,
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm", "director", "admin"])
+    require_role(user, ["itdsm", "director"])
     if outcome not in ("Pass", "Fail"):
         conn.close(); raise HTTPException(status_code=400, detail="Invalid outcome — must be Pass or Fail")
     p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
@@ -524,7 +525,7 @@ def proposal_management_decision_record(proposal_id: str, request: Request,
 def admin_categories_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     categories = [dict(r) for r in conn.execute(
         "SELECT c.*, (SELECT COUNT(*) FROM proposals p WHERE p.category_id=c.id) AS proposal_count "
         "FROM categories c ORDER BY c.name"
@@ -539,7 +540,7 @@ def admin_category_create(request: Request, name: str = Form(...), description: 
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     name_clean = name.strip()
     if not name_clean:
         conn.close(); raise HTTPException(status_code=400, detail="Name required")
@@ -562,7 +563,7 @@ def admin_category_toggle(category_id: int, request: Request, csrf_token: str = 
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     row = conn.execute("SELECT is_active FROM categories WHERE id=?", (category_id,)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="Category not found")
@@ -579,7 +580,7 @@ def admin_category_edit(category_id: int, request: Request, name: str = Form(...
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     row = conn.execute("SELECT id FROM categories WHERE id=?", (category_id,)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="Category not found")
@@ -594,7 +595,7 @@ def admin_category_edit(category_id: int, request: Request, name: str = Form(...
 def admin_category_reference_page(category_id: int, request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     cat = conn.execute("SELECT * FROM categories WHERE id=?", (category_id,)).fetchone()
     if not cat:
         conn.close(); raise HTTPException(status_code=404, detail="Category not found")
@@ -612,7 +613,7 @@ async def admin_category_reference_upload(category_id: int, request: Request):
     check_csrf(request, form.get("csrf_token", ""))
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     cat = conn.execute("SELECT id, name FROM categories WHERE id=?", (category_id,)).fetchone()
     if not cat:
         conn.close(); raise HTTPException(status_code=404, detail="Category not found")
@@ -655,7 +656,7 @@ def admin_category_reference_delete(category_id: int, ref_id: int, request: Requ
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     row = conn.execute("SELECT * FROM category_references WHERE id=? AND category_id=?", (ref_id, category_id)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="Reference not found")
@@ -669,7 +670,7 @@ def admin_category_reference_delete(category_id: int, ref_id: int, request: Requ
 def admin_dashboard(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     users = [dict(r) for r in conn.execute("SELECT * FROM users ORDER BY id").fetchall()]
     skill_files = [dict(r) for r in conn.execute("SELECT * FROM skill_files ORDER BY filename").fetchall()]
     notes = [dict(r) for r in conn.execute("SELECT * FROM methodology_notes").fetchall()]
@@ -1185,140 +1186,17 @@ def heavy_critique_run(proposal_id: str, request: Request, csrf_token: str = For
     return RedirectResponse(f"/proposals/{proposal_id}/heavy-critique?run=1", status_code=303)
 
 
-@app.get("/proposals/{proposal_id}/management-report")
-def management_report_page(proposal_id: str, request: Request):
-    conn = get_db()
-    user = get_current_user(request, conn)
-    require_role(user, ["director", "itdsm"])
-    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
-    if not p:
-        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
-    from app.management_report import build_proposal_content
-    try:
-        pc = build_proposal_content(conn, proposal_id)
-    except ValueError:
-        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
-    conn.close()
-    return render(request, "proposal_content.html", f"Proposal Content {proposal_id}",
-                  user=user, p=dict(p), pc=pc)
 
 
-@app.get("/proposals/{proposal_id}/management-report.md")
-def management_report_md(proposal_id: str, request: Request):
-    conn = get_db()
-    user = get_current_user(request, conn)
-    require_role(user, ["director", "itdsm"])
-    from app.management_report import build_proposal_content
-    try:
-        pc = build_proposal_content(conn, proposal_id)
-    except ValueError:
-        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
-    conn.close()
-    p = pc["proposal"]
-    a = pc["answers"]
-    lines = [
-        f"# Management Report — Proposal Content — {p['title']}", "",
-        f"**Proposal ID:** {p['id']}",
-        f"**Draft version:** v{pc['draft_version']}", "",
-        "## 1. Background & Problem",
-        f"{a.get('REQ-01') or '(not supplied)'}", "",
-        "## 2. Objective",
-        f"{a.get('REQ-02') or '(not supplied)'}", "",
-        "## 3. Proposed Solution & Strategy",
-        f"{a.get('REQ-04') or '(not supplied)'}", "",
-        "## 4. Cost & Resources",
-        f"Cost & funding: {a.get('REQ-07') or '(not supplied)'}",
-        f"Resources: {a.get('REQ-03') or '(not supplied)'}", "",
-        "## 5. Implementation",
-        f"People & facilities: {a.get('REQ-06') or '(not supplied)'}",
-        f"Timeline: {a.get('REQ-09') or '(not supplied)'}", "",
-        "## 6. Expected Outcomes",
-        f"{a.get('REQ-10') or '(not supplied)'}", "",
-        "## 7. Supporting Evidence",
-    ]
-    for e in pc["evidence"]:
-        lines.append(f"- {e['req_code']} ({e['kind']}): {e.get('label') or e.get('link_url') or e.get('original_name') or '—'}")
-    from fastapi.responses import Response
-    return Response(content="\n".join(lines) + "\n", media_type="text/markdown",
-                    headers={"Content-Disposition": f'attachment; filename="proposal-content-{proposal_id}.md"'})
 
 
-@app.get("/proposals/{proposal_id}/verification-summary")
-def verification_summary_page(proposal_id: str, request: Request):
-    conn = get_db()
-    user = get_current_user(request, conn)
-    require_role(user, ["director", "itdsm"])
-    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
-    if not p:
-        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
-    from app.management_report import build_report
-    try:
-        report = build_report(conn, proposal_id)
-    except ValueError:
-        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
-    conn.close()
-    return render(request, "management_report.html", f"Verification Summary {proposal_id}",
-                  user=user, p=dict(p), report=report)
-
-
-@app.get("/proposals/{proposal_id}/verification-summary.md")
-def verification_summary_md(proposal_id: str, request: Request):
-    conn = get_db()
-    user = get_current_user(request, conn)
-    require_role(user, ["director", "itdsm"])
-    from app.management_report import build_report
-    try:
-        report = build_report(conn, proposal_id)
-    except ValueError:
-        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
-    conn.close()
-    p = report["proposal"]
-    lines = [
-        f"# Verification Summary — {p['title']}", "",
-        f"**Proposal ID:** {p['id']}",
-        f"**Draft version:** v{report['draft_version']}",
-        f"**Readiness:** {report['readiness'] or 'n/a'}",
-        f"**Verification gate:** {report['gate_status'] or 'n/a'}", "",
-        "## 1. Executive Summary",
-        report["executive_summary"], "",
-        "## 3. Assessment Methodology",
-        f"- Skills: Skill 01 → Skill 02 → Skill 03 → Skill 04",
-        f"- Provider: {report['heavy']['provider'] if report['heavy'] else 'n/a'}",
-        f"- KB documents: {report['kb']['documents']}", "",
-        "## 5. Evidence & Findings",
-    ]
-    for f in report["findings"]:
-        lines.append(f"- [{f['severity']}] {f['issue_id']} ({f['location']}): {f['finding']} — {f['remediation']}" + (f" [KB: {f['source_ref']}]" if f.get('source_ref') else ""))
-    for f in report["hc_findings"]:
-        lines.append(f"- [{f['severity']}] {f['issue_id']}: {f['finding']} — {f['remediation']}")
-    lines += ["", "## 9. Recommendation", report["recommendation"], "", "## 10. References (KB)"]
-    for r in report["kb_refs"]:
-        lines.append(f"- {r['ref']} (cited {r['count']}x)")
-    from fastapi.responses import Response
-    return Response(content="\n".join(lines) + "\n", media_type="text/markdown",
-                    headers={"Content-Disposition": f'attachment; filename="verification-summary-{proposal_id}.md"'})
-
-
-@app.get("/proposals/{proposal_id}/management-report-old")
-def _removed_management_report_page(proposal_id: str, request: Request):
-    return RedirectResponse(f"/proposals/{proposal_id}/verification-summary", status_code=303)
-
-
-@app.get("/proposals/{proposal_id}/management-report-old.md")
-def _removed_management_report_md(proposal_id: str, request: Request):
-    return RedirectResponse(f"/proposals/{proposal_id}/verification-summary.md", status_code=303)
-
-
-@app.get("/proposals/{proposal_id}/management-report")
-def _unused_management_report_page_placeholder(proposal_id: str, request: Request):
-    pass
 
 
 @app.get("/admin/users")
 def admin_users_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     users = [dict(r) for r in conn.execute("SELECT * FROM users ORDER BY id").fetchall()]
     conn.close()
     return render(request, "admin_users.html", "Users", user=user, users=users)
@@ -1331,8 +1209,8 @@ def admin_create_user(request: Request, email: str = Form(...), display_name: st
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
-    if role not in ("employee", "supervisor", "admin"):
+    require_role(user, ["itdsm"])
+    if role not in ("employee", "supervisor", "director", "itdsm"):
         conn.close(); raise HTTPException(status_code=400, detail="Invalid role")
     try:
         conn.execute(
@@ -1351,7 +1229,7 @@ def admin_toggle_user(uid: int, request: Request, csrf_token: str = Form(...)):
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     row = conn.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="User not found")
@@ -1366,7 +1244,7 @@ def admin_toggle_user(uid: int, request: Request, csrf_token: str = Form(...)):
 def admin_routing_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     routes = [dict(r) for r in conn.execute(
         "SELECT rr.*, u.display_name FROM reviewer_routing rr JOIN users u ON u.id=rr.reviewer_id ORDER BY rr.department"
     ).fetchall()]
@@ -1380,7 +1258,7 @@ def admin_set_routing(request: Request, department: str = Form(...), reviewer_id
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     conn.execute(
         "INSERT INTO reviewer_routing (department, reviewer_id, updated_at) VALUES (?,?,?) "
         "ON CONFLICT(department) DO UPDATE SET reviewer_id=excluded.reviewer_id, updated_at=excluded.updated_at",
@@ -1394,7 +1272,7 @@ def admin_set_routing(request: Request, department: str = Form(...), reviewer_id
 def admin_kb_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     docs = [dict(r) for r in conn.execute(
         "SELECT d.*, (SELECT COUNT(*) FROM kb_versions v WHERE v.document_id=d.id) AS version_count, "
         "(SELECT MAX(version) FROM kb_versions v WHERE v.document_id=d.id) AS latest_version "
@@ -1410,7 +1288,7 @@ def admin_kb_create(request: Request, title: str = Form(...), provenance: str = 
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     cur = conn.execute("INSERT INTO kb_documents (title, provenance, created_at) VALUES (?,?,?)",
                        (title.strip(), provenance.strip(), utcnow()))
     doc_id = cur.lastrowid
@@ -1427,7 +1305,7 @@ def admin_kb_add_version(doc_id: int, request: Request, content: str = Form(...)
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     doc = conn.execute("SELECT * FROM kb_documents WHERE id=?", (doc_id,)).fetchone()
     if not doc:
         conn.close(); raise HTTPException(status_code=404, detail="Document not found")
@@ -1443,7 +1321,7 @@ def admin_kb_add_version(doc_id: int, request: Request, content: str = Form(...)
 def admin_kb_view(doc_id: int, request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     doc = conn.execute("SELECT * FROM kb_documents WHERE id=?", (doc_id,)).fetchone()
     if not doc:
         conn.close(); raise HTTPException(status_code=404, detail="Document not found")
@@ -1455,7 +1333,7 @@ def admin_kb_view(doc_id: int, request: Request):
 def admin_skill_files_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     originals = [dict(r) for r in conn.execute("SELECT * FROM skill_files ORDER BY filename").fetchall()]
     versions = [dict(r) for r in conn.execute(
         "SELECT v.*, u.display_name AS created_by_name FROM skill_file_versions v "
@@ -1471,7 +1349,7 @@ async def admin_skill_file_add_version(request: Request):
     check_csrf(request, form.get("csrf_token", ""))
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     filename = str(form.get("filename", "")).strip()
     version_label = str(form.get("version_label", "")).strip()
     note = str(form.get("note", "")).strip()
@@ -1508,7 +1386,7 @@ def admin_skill_file_activate(vid: int, request: Request, csrf_token: str = Form
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     row = conn.execute("SELECT * FROM skill_file_versions WHERE id=?", (vid,)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="Version not found")
@@ -1575,7 +1453,7 @@ def proposal_docx(proposal_id: str, request: Request):
 def admin_files_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     templates_rows = [dict(r) for r in conn.execute(
         "SELECT t.*, u.display_name AS created_by_name FROM template_files t "
         "LEFT JOIN users u ON u.id=t.created_by ORDER BY t.template_key, t.id DESC"
@@ -1590,7 +1468,7 @@ async def admin_files_upload(request: Request):
     check_csrf(request, form.get("csrf_token", ""))
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
     template_key = str(form.get("template_key", "")).strip()
     version_label = str(form.get("version_label", "")).strip() or "v1"
     note = str(form.get("note", "")).strip()
@@ -1629,7 +1507,7 @@ async def admin_files_upload(request: Request):
 def admin_analytics_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["admin"])
+    require_role(user, ["itdsm"])
 
     by_status = [dict(r) for r in conn.execute(
         "SELECT status, COUNT(*) AS n FROM proposals GROUP BY status ORDER BY n DESC").fetchall()]
@@ -1884,14 +1762,14 @@ def itdsm_toggle_user(request: Request, uid: int, csrf_token: str = Form(...)):
     require_role(user, ["itdsm"])
     target = conn.execute("SELECT email, role, active FROM users WHERE id=?", (uid,)).fetchone()
     if target:
-        # safety: don't deactivate the last active admin
-        if target["role"] == "admin" and target["active"]:
-            admin_count = conn.execute(
-                "SELECT count(*) FROM users WHERE role='admin' AND active=1"
+        # safety: don't deactivate the last active itdsm
+        if target["role"] == "itdsm" and target["active"]:
+            itdsm_count = conn.execute(
+                "SELECT count(*) FROM users WHERE role='itdsm' AND active=1"
             ).fetchone()[0]
-            if admin_count <= 1:
+            if itdsm_count <= 1:
                 conn.close()
-                return RedirectResponse("/itdsm/system?error=last_admin", status_code=303)
+                return RedirectResponse("/itdsm/system?error=last_itdsm", status_code=303)
         new_active = 0 if target["active"] else 1
         conn.execute("UPDATE users SET active=? WHERE id=?", (new_active, uid))
         audit(conn, user["id"], "ITDSM USER TOGGLE", "user", str(uid),
@@ -1941,3 +1819,212 @@ def autosave_answer(request: Request, proposal_id: str, code: str = Form(...), a
     conn.commit()
     conn.close()
     return JSONResponse({"ok": True})
+
+
+# ── PDF / DOCX Downloads for Reports (Option A) ──
+from app.services.documents import to_pdf, to_docx
+from fastapi.responses import Response
+
+
+# ═══════════════════════════════════════════════════════════════
+# SEPARATED REPORTS + PDF / DOCX / MD DOWNLOADS
+# Each report contains ONLY its own section. Role/ownership enforced.
+# ═══════════════════════════════════════════════════════════════
+
+def _can_view_proposal(conn, user, proposal_id):
+    """Role-based access check for viewing a proposal's reports."""
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    if not p:
+        return None, False
+    role = user["role"]
+    if role in ("director", "itdsm"):
+        return dict(p), True
+    if role == "employee":
+        return dict(p), (p["owner_id"] == user["id"])
+    if role == "supervisor":
+        # assigned to this supervisor or unrouted (assigned_reviewer_id is null)
+        return dict(p), (p["assigned_reviewer_id"] == user["id"] or p["assigned_reviewer_id"] is None)
+    return dict(p), False
+
+
+def _md_blocks_to_lines(text):
+    """Very lightweight markdown -> (kind, val) blocks for to_pdf/to_docx."""
+    for line in (text or "").splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("### "):
+            yield ("h3", s[4:])
+        elif s.startswith("## "):
+            yield ("h2", s[3:])
+        elif s.startswith("# "):
+            yield ("h1", s[2:])
+        elif s.startswith("- ") or s.startswith("* "):
+            yield ("li", s[2:])
+        else:
+            yield ("p", s)
+
+
+def _report_blocks(conn, proposal_id, report_type):
+    """Build (kind, val) blocks for a given report type."""
+    from app.management_report import build_proposal_content
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    if not p:
+        return None
+    p = dict(p)
+    pc = build_proposal_content(conn, proposal_id)
+
+    if report_type == "management-report":
+        # KFA Draft only
+        blocks = [
+            ("h1", f"Management Report — KFA 2.0 Draft — {p['title']}"),
+            ("p", f"Proposal ID: {p['id']} · Status: {p['status']}"),
+            ("h2", "KFA 2.0 Draft"),
+        ]
+        blocks.extend(_md_blocks_to_lines(pc.get("draft_content") or "(no draft)"))
+        return blocks
+
+    if report_type == "verification-summary":
+        vr = conn.execute(
+            "SELECT * FROM verification_reports WHERE proposal_id=? ORDER BY id DESC LIMIT 1",
+            (proposal_id,),
+        ).fetchone()
+        blocks = [
+            ("h1", f"Verification Summary — {p['title']}"),
+            ("p", f"Proposal ID: {p['id']} · Status: {p['status']}"),
+        ]
+        if vr:
+            blocks.append(("h2", f"Gate Status: {vr['gate_status']}"))
+            blocks.append(("p", vr["summary"] or ""))
+        else:
+            blocks.append(("p", "No verification report recorded yet."))
+        cvs = conn.execute(
+            "SELECT * FROM critical_verifications WHERE proposal_id=? ORDER BY id DESC",
+            (proposal_id,),
+        ).fetchall()
+        if cvs:
+            blocks.append(("h2", "Critical Verification Records"))
+            for cv in cvs:
+                blocks.append(("p", f"{cv['created_at']} — {cv['verifier_role']}: {cv['decision']} — {cv['comments'] or ''}"))
+        return blocks
+
+    if report_type == "proposal-content":
+        blocks = [
+            ("h1", f"Proposal Content — {p['title']}"),
+            ("p", f"Proposal ID: {p['id']} · Status: {p['status']}"),
+        ]
+        for code, ans in (pc.get("answers") or {}).items():
+            blocks.append(("h3", code))
+            blocks.append(("p", ans or "(no answer)"))
+        return blocks
+
+    if report_type == "template-with-answers":
+        # KFA template + filled answers merged
+        tpl_row = conn.execute(
+            "SELECT content FROM template_files WHERE template_key='primary_7section_en' AND is_active=1 ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        tpl_text = tpl_row["content"] if tpl_row else ""
+        blocks = [
+            ("h1", f"KFA 2.0 Template with Answers — {p['title']}"),
+            ("p", f"Proposal ID: {p['id']} · Status: {p['status']}"),
+            ("h2", "Template"),
+        ]
+        blocks.extend(_md_blocks_to_lines(tpl_text or "(no active template)"))
+        blocks.append(("h2", "Employee Answers"))
+        for code, ans in (pc.get("answers") or {}).items():
+            blocks.append(("h3", code))
+            blocks.append(("p", ans or "(no answer)"))
+        return blocks
+
+    return None
+
+
+# ── HTML pages ──────────────────────────────────────────────
+@app.get("/proposals/{proposal_id}/management-report")
+def management_report_page(proposal_id: str, request: Request):
+    conn = get_db(); user = get_current_user(request, conn)
+    p, ok = _can_view_proposal(conn, user, proposal_id)
+    if not p: conn.close(); raise HTTPException(404, "Proposal not found")
+    if not ok: conn.close(); raise HTTPException(403, "Forbidden")
+    from app.management_report import build_proposal_content
+    pc = build_proposal_content(conn, proposal_id)
+    conn.close()
+    draft_html = md_lib.markdown(pc.get("draft_content") or "", extensions=["tables", "fenced_code"])
+    return render(request, "proposal_content.html", f"Management Report {proposal_id}",
+                  user=user, p=p, pc=pc, draft_html=draft_html)
+
+
+@app.get("/proposals/{proposal_id}/verification-summary")
+def verification_summary_page(proposal_id: str, request: Request):
+    conn = get_db(); user = get_current_user(request, conn)
+    p, ok = _can_view_proposal(conn, user, proposal_id)
+    if not p: conn.close(); raise HTTPException(404, "Proposal not found")
+    if not ok: conn.close(); raise HTTPException(403, "Forbidden")
+    vr = conn.execute("SELECT * FROM verification_reports WHERE proposal_id=? ORDER BY id DESC LIMIT 1", (proposal_id,)).fetchone()
+    cvs = conn.execute("SELECT * FROM critical_verifications WHERE proposal_id=? ORDER BY id DESC", (proposal_id,)).fetchall()
+    conn.close()
+    return render(request, "verification_summary.html", f"Verification Summary {proposal_id}",
+                  user=user, p=p, vr=dict(vr) if vr else None, cvs=[dict(c) for c in cvs])
+
+
+@app.get("/proposals/{proposal_id}/proposal-content")
+def proposal_content_page(proposal_id: str, request: Request):
+    conn = get_db(); user = get_current_user(request, conn)
+    p, ok = _can_view_proposal(conn, user, proposal_id)
+    if not p: conn.close(); raise HTTPException(404, "Proposal not found")
+    if not ok: conn.close(); raise HTTPException(403, "Forbidden")
+    from app.management_report import build_proposal_content
+    pc = build_proposal_content(conn, proposal_id)
+    conn.close()
+    return render(request, "proposal_content_answers.html", f"Proposal Content {proposal_id}",
+                  user=user, p=p, pc=pc)
+
+
+# ── MD / PDF / DOCX download routes ────────────────────────
+for _rtype in ("management-report", "verification-summary", "proposal-content", "template-with-answers"):
+    _endpoint = f"download_{_rtype.replace('-', '_')}"
+
+    def _make_download(rtype):
+        def _route(proposal_id: str, request: Request):
+            conn = get_db(); user = get_current_user(request, conn)
+            p, ok = _can_view_proposal(conn, user, proposal_id)
+            if not p: conn.close(); raise HTTPException(404, "Proposal not found")
+            if not ok: conn.close(); raise HTTPException(403, "Forbidden")
+            blocks = _report_blocks(conn, proposal_id, rtype)
+            conn.close()
+            if blocks is None: raise HTTPException(404)
+            return blocks
+        return _route
+
+    @app.get(f"/proposals/{{proposal_id}}/{_rtype}.md", name=f"{_endpoint}_md")
+    def _md_route(proposal_id: str, request: Request, _rtype=_rtype):
+        blocks = _make_download(_rtype)(proposal_id, request)
+        lines = []
+        for kind, val in blocks:
+            if kind == "h1": lines.append(f"# {val}")
+            elif kind == "h2": lines.append(f"## {val}")
+            elif kind == "h3": lines.append(f"### {val}")
+            elif kind == "li": lines.append(f"- {val}")
+            else: lines.append(str(val))
+        md = "\n\n".join(lines)
+        return Response(md, media_type="text/markdown",
+                        headers={"Content-Disposition": f'attachment; filename="{_rtype}-{proposal_id}.md"'})
+
+    @app.get(f"/proposals/{{proposal_id}}/{_rtype}.pdf", name=f"{_endpoint}_pdf")
+    def _pdf_route(proposal_id: str, request: Request, _rtype=_rtype):
+        blocks = _make_download(_rtype)(proposal_id, request)
+        data = {"title": f"{_rtype} {proposal_id}", "id": proposal_id, "blocks": blocks,
+                "draft": None, "reviews": [], "answers": {}}
+        return Response(to_pdf(data), media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="{_rtype}-{proposal_id}.pdf"'})
+
+    @app.get(f"/proposals/{{proposal_id}}/{_rtype}.docx", name=f"{_endpoint}_docx")
+    def _docx_route(proposal_id: str, request: Request, _rtype=_rtype):
+        blocks = _make_download(_rtype)(proposal_id, request)
+        data = {"title": f"{_rtype} {proposal_id}", "id": proposal_id, "blocks": blocks,
+                "draft": None, "reviews": [], "answers": {}}
+        return Response(to_docx(data),
+                        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        headers={"Content-Disposition": f'attachment; filename="{_rtype}-{proposal_id}.docx"'})
+
+
