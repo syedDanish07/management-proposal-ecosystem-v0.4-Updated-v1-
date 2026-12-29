@@ -12,7 +12,7 @@ class AIProvider(ABC):
     is_simulated: bool = True
 
     @abstractmethod
-    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "") -> str:
+    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "", kb_context: str = "") -> str:
         """Skill 01 — draft proposal from requirement inputs.
 
         template_text: optional active report template content (from template_files table).
@@ -21,15 +21,15 @@ class AIProvider(ABC):
         """
 
     @abstractmethod
-    def critique(self, draft: str, mandate: str, skill_text: str) -> list[dict]:
+    def critique(self, draft: str, mandate: str, skill_text: str, kb_context: str = "") -> list[dict]:
         """Skill 02 — critique findings (MAJ / MIN)."""
 
     @abstractmethod
-    def verify_and_format(self, draft: str, findings: list[dict], skill_text: str) -> dict:
+    def verify_and_format(self, draft: str, findings: list[dict], skill_text: str, kb_context: str = "") -> dict:
         """Skill 03 — verification gate decision + formatted draft."""
 
     @abstractmethod
     def heavy_critique(self, draft: str, mandate: str, prior_findings: list[dict],
-                       prior_gate: str | None, skill_text: str) -> dict:
+                       prior_gate: str | None, skill_text: str, kb_context: str = "") -> dict:
         """Second-pass heavy critique (Skill 04). Director/ITDSM only."""
         ...

@@ -41,10 +41,10 @@ class GeminiProvider(AIProvider):
     provider_id = "gemini"
     is_simulated = False
 
-    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "") -> str:
+    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "", kb_context: str = "") -> str:
         if not _ENABLED:
             from app.ai.providers.simulated import SimulatedProvider
-            return SimulatedProvider().generate_draft(inputs, skill_text, template_text, category_context)
+            return SimulatedProvider().generate_draft(inputs, skill_text, template_text, category_context, kb_context)
         title = inputs.get("title", "Untitled")
         answers_block = "\n".join(f"**{k}**: {v}" for k, v in inputs.items() if k != "title")
         prompt = f"""You are drafting a management proposal for Yayasan Sarawak.
@@ -54,6 +54,8 @@ class GeminiProvider(AIProvider):
 {template_text[:4000] if template_text else "(no template)"}
 === CATEGORY REFERENCE ===
 {category_context[:4000] if category_context else "(no category reference)"}
+=== KNOWLEDGE BASE ===
+{kb_context[:8000] if kb_context else "(no KB retrieved)"}
 === PROPOSAL TITLE ===
 {title}
 === REQUIREMENT ANSWERS ===
@@ -64,18 +66,21 @@ Write a complete, professional management proposal in Markdown. Return ONLY the 
         except Exception as e:
             print(f"[gemini] generate_draft failed: {e}")
             from app.ai.providers.simulated import SimulatedProvider
-            return SimulatedProvider().generate_draft(inputs, skill_text, template_text, category_context)
+            return SimulatedProvider().generate_draft(inputs, skill_text, template_text, category_context, kb_context)
 
-    def critique(self, draft: str, mandate: str, skill_text: str) -> list[dict]:
+    def critique(self, draft: str, mandate: str, skill_text: str, kb_context: str = "") -> list[dict]:
         if not _ENABLED:
             from app.ai.providers.simulated import SimulatedProvider
-            return SimulatedProvider().critique(draft, mandate, skill_text)
+            return SimulatedProvider().critique(draft, mandate, skill_text, kb_context)
         prompt = f"""Critique this proposal draft. Return ONLY a JSON array of findings.
-Each finding: issue_id, severity ("MAJ" or "MIN"), location, category, finding, remediation.
+Each finding: issue_id, severity ("MAJ" or "MIN"), location, category, finding, remediation, source_ref.
+If a finding is based on the KNOWLEDGE BASE, set source_ref to the KB section (e.g. "KB_03 §3"). Otherwise "" .
 === SKILL ===
 {skill_text[:5000]}
 === TITLE ===
 {mandate}
+=== KNOWLEDGE BASE ===
+{kb_context[:8000] if kb_context else "(no KB retrieved)"}
 === DRAFT ===
 {draft[:12000]}"""
         try:
@@ -90,22 +95,25 @@ Each finding: issue_id, severity ("MAJ" or "MIN"), location, category, finding, 
                 "category": str(f.get("category", "Clarity")),
                 "finding": str(f.get("finding", "")),
                 "remediation": str(f.get("remediation", "")),
+                "source_ref": str(f.get("source_ref", "")),
             } for f in data[:30] if isinstance(f, dict)]
         except Exception as e:
             print(f"[gemini] critique failed: {e}")
             from app.ai.providers.simulated import SimulatedProvider
-            return SimulatedProvider().critique(draft, mandate, skill_text)
+            return SimulatedProvider().critique(draft, mandate, skill_text, kb_context)
 
-    def verify_and_format(self, draft: str, findings: list[dict], skill_text: str) -> dict:
+    def verify_and_format(self, draft: str, findings: list[dict], skill_text: str, kb_context: str = "") -> dict:
         if not _ENABLED:
             from app.ai.providers.simulated import SimulatedProvider
-            return SimulatedProvider().verify_and_format(draft, findings, skill_text)
+            return SimulatedProvider().verify_and_format(draft, findings, skill_text, kb_context)
         findings_json = json.dumps(findings, ensure_ascii=False)
         prompt = f"""Verify this proposal. Return ONLY a JSON object with:
 gate_status ("FORMATTED FOR HUMAN VERIFICATION" or "RETURNED FOR REVISION"),
 summary, checklist (array), directives (array).
 === SKILL ===
 {skill_text[:5000]}
+=== KNOWLEDGE BASE ===
+{kb_context[:6000] if kb_context else "(no KB retrieved)"}
 === DRAFT ===
 {draft[:12000]}
 === FINDINGS ===
@@ -126,15 +134,15 @@ summary, checklist (array), directives (array).
         except Exception as e:
             print(f"[gemini] verify_and_format failed: {e}")
             from app.ai.providers.simulated import SimulatedProvider
-            return SimulatedProvider().verify_and_format(draft, findings, skill_text)
+            return SimulatedProvider().verify_and_format(draft, findings, skill_text, kb_context)
 
     def heavy_critique(self, draft: str, mandate: str, prior_findings: list[dict],
-                       prior_gate: str | None, skill_text: str) -> dict:
+                       prior_gate: str | None, skill_text: str, kb_context: str = "") -> dict:
         """Skill 04 — second-pass heavy critique (Director/ITDSM)."""
         if not _ENABLED:
             from app.ai.providers.simulated import SimulatedProvider
             return SimulatedProvider().heavy_critique(
-                draft, mandate, prior_findings, prior_gate, skill_text
+                draft, mandate, prior_findings, prior_gate, skill_text, kb_context
             )
         prior_json = json.dumps(prior_findings or [], ensure_ascii=False)[:6000]
         prompt = f"""You are performing a HEAVY second-pass critique for the Director / ITDSM.
@@ -156,6 +164,8 @@ Rules: zero fabrication; no rewriting; no approval; highest state is
 {prior_json}
 === PRIOR SKILL 03 GATE ===
 {prior_gate or "n/a"}
+=== KNOWLEDGE BASE ===
+{kb_context[:8000] if kb_context else "(no KB retrieved)"}
 === DRAFT ===
 {draft[:12000]}"""
         try:
@@ -195,6 +205,6 @@ Rules: zero fabrication; no rewriting; no approval; highest state is
             print(f"[gemini] heavy_critique failed: {e}")
             from app.ai.providers.simulated import SimulatedProvider
             return SimulatedProvider().heavy_critique(
-                draft, mandate, prior_findings, prior_gate, skill_text
+                draft, mandate, prior_findings, prior_gate, skill_text, kb_context
             )
 

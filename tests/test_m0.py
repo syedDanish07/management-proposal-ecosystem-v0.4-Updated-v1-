@@ -115,7 +115,7 @@ def test_skill_files_preserved_and_hash_matches():
         conn = get_db()
         rows = [dict(r) for r in conn.execute("SELECT * FROM skill_files").fetchall()]
         conn.close()
-        assert len(rows) == 4, f"expected 4 skill files, got {len(rows)}"
+        assert len(rows) == 7, f"expected 7 skill files, got {len(rows)}"
         for row in rows:
             p = settings.SKILL_FILES_DIR / row["filename"]
             assert p.exists()

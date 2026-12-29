@@ -1,0 +1,69 @@
+================================================================================
+MANAGEMENT PROPOSAL KNOWLEDGE BASE RECONSTRUCTED V0.2 - PACKAGE MANIFEST
+================================================================================
+
+PACKAGE METADATA:
+-----------------
+Package Name: Management Proposal Knowledge Base Reconstructed v0.2
+Version: v0.2 Reconstructed
+Reconstruction Date: 2026-12-28
+Target Environment: NotebookLM / Gemini Notebook Knowledge Base Audit
+Provenance Notebook: "Management Proposal Knowledge Base v0.1"
+Package Status: Reconstructed, Incomplete, Review Only
+
+PURPOSE & SCOPE:
+----------------
+This reconstruction package provides a systematic, audit-grade structural archive 
+of all source materials, extraction logs, requirements registries, and historical 
+skill artifacts from the "Management Proposal Knowledge Base v0.1" notebook. 
+It preserves original text extractions, documents extraction limitations, logs 
+duplicate and variant URLs, and maintains strict boundary separations between 
+internal intake/routing frameworks and official government standards.
+
+NUMBERED ACTIVE SOURCES RECOVERED:
+----------------------------------
+Total Active Notebook Sources: 26 (All 26 sources selected and verified)
+Original Index Coverage: Sources 01 through 24
+Active Additions:
+  - Source 25: https://www.techscience.com/IJMHP/v24n6/49942/html (IJMHP SMART Goal Intervention Study)
+  - Source 26: setting-smart-goals.pdf (Duplicate/Variant PDF listing in active notebook state)
+
+DISCREPANCY & RECONCILIATION NOTE:
+----------------------------------
+The initial v0.2 draft manifest indexed 24 numbered items. A comprehensive audit of 
+the active notebook selection confirmed 26 active sources total. In strict adherence 
+to honest source tracking, all 26 active sources are cataloged, analyzed, and 
+represented in this package without dropping any records.
+
+RAW ORIGINAL BINARIES LIMITATION:
+---------------------------------
+NotebookLM extracts text from uploaded PDF documents and connected Google Drive sheets. 
+Raw binary files (original PDF containers, vector diagrams, embedded fonts, and live 
+Google Sheets VBA macros/formulas) cannot be exported as raw binaries directly from 
+the notebook interface. All extracted text, table values, and structure have been 
+recovered in Markdown/CSV formats without falsely claiming raw binaries were downloaded.
+
+SKILL FILE VERSION BOUNDARY:
+----------------------------
+The historical skill files included in Directory 04 are at version v0.1 
+(management_proposal_v0_1.md, critique_skill_file_v0_1.md, formatting_verification_skill_file_v0_1.md). 
+Standalone Skill Files v0.2, "heavy critique v0.2", and Skill 04 are NOT present 
+in the notebook sources and are explicitly excluded from this package.
+
+REDACTION & CONFIDENTIALITY:
+----------------------------
+All personal email addresses, private user handles, and unverified administrative contact 
+strings have been anonymized using the standard marker REDACTED.
+
+AUDIT & COMPLIANCE SUMMARY:
+---------------------------
+- OSIT (Objective, Strategy, Implementation, Test) and FPPT (Financial, Political, 
+  Physical readiness, Time-bound) are maintained strictly as internal ecosystem intake 
+  and routing labels.
+- Official Sarawak State Government KFA 2.0 (Key Focus Area 2.0) and Regulatory Impact 
+  Analysis (RIA) S.E.C.O.N.D.S. frameworks are not present in the source files and are 
+  kept strictly separate.
+- All 10 requirements (REQ-01 to REQ-10) for TEST 02 (Office Computer Replacement) 
+  remain marked as "Evidence Pending / Not reviewed".
+
+================================================================================

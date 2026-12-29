@@ -36,8 +36,8 @@ class Settings:
     SEED_DEMO_DATA: bool = os.getenv("SEED_DEMO_DATA", "true").lower() == "true"
     MAX_UPLOAD_BYTES: int = int(os.getenv("MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
     DB_PATH: Path = BASE_DIR / os.getenv("MPE_DB_PATH", "data/proposal_ecosystem.db")
-    SKILL_FILES_DIR: Path = BASE_DIR / "resources" / "skill_files"
-    KNOWLEDGE_BASE_DIR: Path = BASE_DIR / "resources" / "knowledge_base"
+    SKILL_FILES_DIR: Path = BASE_DIR / "resources" / "skill_files_archive" / "v1"
+    KNOWLEDGE_BASE_DIR: Path = BASE_DIR / "resources" / "kb_archive" / "v2 - DeepSeek"
     SOURCE_DOCS_DIR: Path = BASE_DIR / "resources" / "source_documents"
     PRIVATE_UPLOADS_DIR: Path = BASE_DIR / "private_uploads"
 

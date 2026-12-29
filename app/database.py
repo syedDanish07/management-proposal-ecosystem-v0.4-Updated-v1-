@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS critique_findings (
     finding TEXT NOT NULL,
     remediation TEXT NOT NULL DEFAULT '',
     resolution_state TEXT NOT NULL DEFAULT 'open',
+    source_ref TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
 
@@ -298,6 +299,9 @@ def init_db():
     cols = [r["name"] for r in conn.execute("PRAGMA table_info(proposals)").fetchall()]
     if "submitted_at" not in cols:
         conn.execute("ALTER TABLE proposals ADD COLUMN submitted_at TEXT")
+    cf_cols = [r["name"] for r in conn.execute("PRAGMA table_info(critique_findings)").fetchall()]
+    if "source_ref" not in cf_cols:
+        conn.execute("ALTER TABLE critique_findings ADD COLUMN source_ref TEXT NOT NULL DEFAULT ''")
     vr_cols = [r["name"] for r in conn.execute("PRAGMA table_info(verification_reports)").fetchall()]
     if "superseded" not in vr_cols:
         conn.execute("ALTER TABLE verification_reports ADD COLUMN superseded INTEGER NOT NULL DEFAULT 0")

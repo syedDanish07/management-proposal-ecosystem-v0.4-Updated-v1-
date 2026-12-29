@@ -1,8 +1,20 @@
 """Runs the three Skill Files through the configured AI provider and stores outputs."""
 from app.ai.skill_loader import load_skill_files
+from app.ai.kb_retrieval import retrieve
 from app.ai.providers.simulated import SimulatedProvider
 from app.ai.providers.gemini import GeminiProvider
 from app.database import utcnow
+
+
+def _build_kb_context(conn, query: str, top_k: int = 5) -> str:
+    """Retrieve top-k KB sections and format them with source refs for the AI prompt."""
+    hits = retrieve(conn, query, top_k=top_k)
+    if not hits:
+        return ""
+    parts = []
+    for text, source_ref, _score in hits:
+        parts.append(f"[{source_ref}]\n{text}")
+    return "\n\n".join(parts)
 
 
 def _quality_findings(conn, proposal_id, answers):
@@ -99,10 +111,12 @@ def run_pipeline(conn, proposal_id: str) -> dict:
 
     template_text = _load_active_template(conn)
     category_context = _load_category_context(conn, p["category_id"] if "category_id" in p.keys() else None)
-    draft = provider.generate_draft(inputs, texts["management_proposal_v0_1.md"], template_text, category_context)
-    findings = provider.critique(draft, p["title"], texts["critique_skill_file_v0_1.md"])
+    query = " ".join([p["title"] or ""] + [str(v or "") for v in answers.values()])
+    kb_context = _build_kb_context(conn, query)
+    draft = provider.generate_draft(inputs, texts["management_proposal_v0_1.md"], template_text, category_context, kb_context)
+    findings = provider.critique(draft, p["title"], texts["critique_skill_file_v0_1.md"], kb_context)
     findings = findings + _quality_findings(conn, proposal_id, answers)
-    report = provider.verify_and_format(draft, findings, texts["formatting_verification_skill_file_v0_1.md"])
+    report = provider.verify_and_format(draft, findings, texts["formatting_verification_skill_file_v0_1.md"], kb_context)
 
     next_version = (conn.execute(
         "SELECT COALESCE(MAX(version),0)+1 AS v FROM draft_versions WHERE proposal_id=?", (proposal_id,)
@@ -113,8 +127,8 @@ def run_pipeline(conn, proposal_id: str) -> dict:
     )
     for f in findings:
         conn.execute(
-            "INSERT INTO critique_findings (proposal_id, draft_version, issue_id, severity, location, category, finding, remediation, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-            (proposal_id, next_version, f["issue_id"], f["severity"], f["location"], f["category"], f["finding"], f["remediation"], utcnow()),
+            "INSERT INTO critique_findings (proposal_id, draft_version, issue_id, severity, location, category, finding, remediation, source_ref, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (proposal_id, next_version, f["issue_id"], f["severity"], f["location"], f["category"], f["finding"], f["remediation"], f.get("source_ref", ""), utcnow()),
         )
     import json
     conn.execute(
@@ -188,9 +202,12 @@ def run_heavy_critique(conn, proposal_id: str, triggered_by: int) -> dict:
     mandate_lines.append("Evidence: " + (", ".join(ev_bits) if ev_bits else "(none)"))
     mandate = "\n".join(mandate_lines)
 
+    hc_query = " ".join([p["title"] or ""] + [str(v or "") for v in answers.values()] + [draft[:2000]])
+    kb_context = _build_kb_context(conn, hc_query)
     result = provider.heavy_critique(
         draft, mandate, prior_findings, prior_gate,
         texts["heavy_critique_skill_file_v0_1.md"],
+        kb_context,
     )
 
     # Supersede any previous heavy critique for this proposal

@@ -1,0 +1,27 @@
+Source_ID,Display_Title,Source_Type,MIME_Type,Extraction_Status,Duplicate_Variant_Note,URL_or_Path
+Source 01,01 — Knowledge Base Audit,GeminiChat,text/plain,Partially Extracted,Internal Chat Log (Audit summary),Internal Chat
+Source 02,02 — Skill Development Requirements,GeminiChat,text/plain,Partially Extracted,Internal Chat Log (Skill requirements),Internal Chat
+Source 03,03 — Formatting & Verification Development,GeminiChat,text/plain,Fully Extracted,Internal Chat Log (Skill 03 definition),Internal Chat
+Source 04,Guidance_on_Developing_Business_Cases.pdf,PDF,application/pdf,Partially Extracted,HM Treasury 5 Case Model guidance PDF,Uploaded PDF
+Source 05,KB and Skill Files,GeminiChat,text/plain,Partially Extracted,Internal Chat Log (Aggregated skill files),Internal Chat
+Source 06,Management Proposal Export,GeminiChat,text/plain,Partially Extracted,Internal Chat Log (Export transcript),Internal Chat
+Source 07,Management Proposal Input Checklist v0.2,Drive,application/vnd.google-apps.spreadsheet,Partially Extracted,Google Sheet (Values extracted; formulas unexported),Google Drive
+Source 08,Proposal Input Audit,GeminiChat,text/plain,Fully Extracted,Internal Chat Log (Input audit notes),Internal Chat
+Source 09,Proposal Input Template,GeminiChat,text/plain,Fully Extracted,Internal Chat Log (OSIT/FPPT template),Internal Chat
+Source 10,Resource Access Verification,GeminiChat,text/plain,Partially Extracted,Internal Chat Log (Resource access rules),Internal Chat
+Source 11,WritingSMARTGoals.pdf,PDF,application/pdf,Fully Extracted,UCOP SMART Goals PDF guide,Uploaded PDF
+Source 12,blank-pestle-template-2025.pdf,PDF,application/pdf,Fully Extracted,Standard PESTLE template PDF,Uploaded PDF
+Source 13,setting-smart-goals.pdf,PDF,application/pdf,Fully Extracted,SMART Goals PDF guide,Uploaded PDF
+Source 14,https://hr.sfsu.edu/goal-setting?utm_source=chatgpt.com,URL,text/html,Fully Extracted,SFSU HR Goal Setting guide,https://hr.sfsu.edu/goal-setting?utm_source=chatgpt.com
+Source 15,https://simplystakeholders.com/resources/guides/stakeholder-analysis/?utm_source=chatgpt.com,URL,text/html,Fully Extracted,Stakeholder Analysis Guide,https://simplystakeholders.com/resources/guides/stakeholder-analysis/?utm_source=chatgpt.com
+Source 16,https://www.atlassian.com/work-management/project-management/acceptance-criteria/?utm_source=chatgpt.com,URL,text/html,Fully Extracted,Variant with trailing slash (Duplicate of Source 17),https://www.atlassian.com/work-management/project-management/acceptance-criteria/?utm_source=chatgpt.com
+Source 17,https://www.atlassian.com/work-management/project-management/acceptance-criteria?utm_source=chatgpt.com,URL,text/html,Fully Extracted,Variant without trailing slash (Duplicate of Source 16),https://www.atlassian.com/work-management/project-management/acceptance-criteria?utm_source=chatgpt.com
+Source 18,https://www.atlassian.com/work-management/project-management/resource-management?utm_source=chatgpt.com,URL,text/html,Fully Extracted,Atlassian Resource Management guide,https://www.atlassian.com/work-management/project-management/resource-management?utm_source=chatgpt.com
+Source 19,https://www.atlassian.com/work-management/project-management/resource-planning?utm_source=chatgpt.com,URL,text/html,Fully Extracted,Atlassian Resource Planning guide,https://www.atlassian.com/work-management/project-management/resource-planning?utm_source=chatgpt.com
+Source 20,https://www.atlassian.com/work-management/project-management/resource-scheduling?utm_source=chatgpt.com,URL,text/html,Fully Extracted,Atlassian Resource Scheduling guide,https://www.atlassian.com/work-management/project-management/resource-scheduling?utm_source=chatgpt.com
+Source 21,https://www.cipd.org/en/knowledge/factsheets/pestle-analysis-factsheet/?utm_source=chatgpt.com,URL,text/html,Partially Extracted,CIPD PESTLE Factsheet /en/ variant (Footer truncated),https://www.cipd.org/en/knowledge/factsheets/pestle-analysis-factsheet/?utm_source=chatgpt.com
+Source 22,https://www.cipd.org/uk/knowledge/factsheets/pestle-analysis-factsheet/?utm_source=chatgpt.com,URL,text/html,Partially Extracted,CIPD PESTLE Factsheet /uk/ variant (Footer truncated),https://www.cipd.org/uk/knowledge/factsheets/pestle-analysis-factsheet/?utm_source=chatgpt.com
+Source 23,https://www.gov.uk/government/publications/guidance-on-developing-business-cases/guidance-on-developing-business-cases-for-projects-and-programmes?utm_source=chatgpt.com,URL,text/html,Fully Extracted,GOV.UK Green Book Business Cases guide,https://www.gov.uk/government/publications/guidance-on-developing-business-cases/guidance-on-developing-business-cases-for-projects-and-programmes?utm_source=chatgpt.com
+Source 24,https://www.imd.org/blog/strategy/cost-benefit-analysis/?utm_source=chatgpt.com,URL,text/html,Fully Extracted,IMD Cost-Benefit Analysis article,https://www.imd.org/blog/strategy/cost-benefit-analysis/?utm_source=chatgpt.com
+Source 25,https://www.techscience.com/IJMHP/v24n6/49942/html,URL,text/html,Fully Extracted,Tech Science Press / IJMHP SMART Goal Study (2022),https://www.techscience.com/IJMHP/v24n6/49942/html
+Source 26,setting-smart-goals.pdf,PDF,application/pdf,Fully Extracted,Duplicate PDF listing in active notebook state,Uploaded PDF

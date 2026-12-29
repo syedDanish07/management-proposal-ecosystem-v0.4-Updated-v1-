@@ -12,7 +12,7 @@ class SimulatedProvider(AIProvider):
     provider_id = "simulated"
     is_simulated = True
 
-    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "") -> str:
+    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "", kb_context: str = "") -> str:
         if template_text and ("PROJECT PROFILE" in template_text.upper() or "PROBLEM STATEMENT" in template_text.upper()):
             return self._draft_from_primary_template(inputs, template_text, category_context)
         lines = [
@@ -153,7 +153,7 @@ class SimulatedProvider(AIProvider):
         return "\n".join(out)
 
 
-    def critique(self, draft: str, mandate: str, skill_text: str) -> list[dict]:
+    def critique(self, draft: str, mandate: str, skill_text: str, kb_context: str = "") -> list[dict]:
         findings = []
         if "[Missing Data]" in draft:
             findings.append({
@@ -165,12 +165,13 @@ class SimulatedProvider(AIProvider):
             "issue_id": "MIN-01", "severity": "MIN", "location": "Appendix A",
             "category": "Clarity", "finding": "Draft is simulated; a real critique would deepen evidence checks.",
             "remediation": "In a real deployment, supply Knowledge Base references for verification.",
+            "source_ref": "KB_02 §1" if kb_context else "",
         })
         return findings
 
 
     def heavy_critique(self, draft: str, mandate: str, prior_findings: list[dict],
-                       prior_gate: str | None, skill_text: str) -> dict:
+                       prior_gate: str | None, skill_text: str, kb_context: str = "") -> dict:
         """SIMULATED second-pass heavy critique (Skill 04).
 
         Deterministic for tests. Stricter than Skill 02: re-opens prior MAJ
@@ -254,7 +255,7 @@ class SimulatedProvider(AIProvider):
             "findings": findings,
         }
 
-    def verify_and_format(self, draft: str, findings: list[dict], skill_text: str) -> dict:
+    def verify_and_format(self, draft: str, findings: list[dict], skill_text: str, kb_context: str = "") -> dict:
         majors_open = [f for f in findings if f["severity"] == "MAJ"]
         gate = "RETURNED FOR REVISION" if majors_open else "FORMATTED FOR HUMAN VERIFICATION"
         directives = [
