@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Management Report — Proposal Content <span class="muted" style="font-size:var(--fs-sm);font-weight:400">Part 1 of 2</span></h1>
+    <p class="muted">
+      <strong>{{ p.title }}</strong>
+      · <code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code>
+      · Draft v{{ pc.draft_version }}
+    </p>
+  </div>
+  <div>
+    <a class="btn-link" href="/proposals/{{ p.id }}/management-report.md">Download Markdown</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">Part 1 — Proposal Content</h2>
+  <p class="muted">What management is being asked to consider. This is the proposal itself — the AI assessment is in <a class="btn-link" href="/proposals/{{ p.id }}/verification-summary">Part 2 — Verification Summary</a>.</p>
+</div>
+
+{% if pc.draft_version == 0 %}
+<div class="card">
+  <div class="empty-state">
+    <i data-lucide="sparkles"></i>
+    <div class="empty-state-title">No draft yet</div>
+    <div class="empty-state-hint">Run the AI pipeline (Skill 01–03) first to generate the proposal draft.</div>
+  </div>
+</div>
+{% else %}
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">1. Background &amp; Problem</h2>
+  <p><strong>Problem statement (REQ-01):</strong> {{ pc.answers.get('REQ-01') or '(not supplied)' }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">2. Objective</h2>
+  <p><strong>Objective (REQ-02):</strong> {{ pc.answers.get('REQ-02') or '(not supplied)' }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">3. Proposed Solution &amp; Strategy</h2>
+  <p><strong>Strategy (REQ-04):</strong> {{ pc.answers.get('REQ-04') or '(not supplied)' }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">4. Cost &amp; Resources</h2>
+  <p><strong>Cost &amp; funding (REQ-07):</strong> {{ pc.answers.get('REQ-07') or '(not supplied)' }}</p>
+  <p><strong>Resources (REQ-03):</strong> {{ pc.answers.get('REQ-03') or '(not supplied)' }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">5. Implementation</h2>
+  <p><strong>People &amp; facilities (REQ-06):</strong> {{ pc.answers.get('REQ-06') or '(not supplied)' }}</p>
+  <p><strong>Timeline (REQ-09):</strong> {{ pc.answers.get('REQ-09') or '(not supplied)' }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">6. Expected Outcomes</h2>
+  <p><strong>Success check (REQ-10):</strong> {{ pc.answers.get('REQ-10') or '(not supplied)' }}</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:var(--fs-lg)">7. Supporting Evidence</h2>
+  {% if pc.evidence %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>REQ</th><th>Type</th><th>Evidence</th></tr>
+      {% for e in pc.evidence %}
+      <tr>
+        <td><code>{{ e.req_code }}</code></td>
+        <td>{{ e.kind }}</td>
+        <td>{{ e.label or e.link_url or e.original_name or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No supporting evidence attached.</p>
+  {% endif %}
+</div>
+
+{% endif %}
+
+<p class="muted">
+  <a class="btn-link" href="/proposals/{{ p.id }}/verification-summary">Part 2 — Verification Summary</a> ·
+  <a class="btn-link" href="/proposals/{{ p.id }}/heavy-critique">Heavy Critique</a> ·
+  <a class="btn-link" href="/proposals/{{ p.id }}/ai-result">Normal AI result</a>
+</p>
+{% endblock %}

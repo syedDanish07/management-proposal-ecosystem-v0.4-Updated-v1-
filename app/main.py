@@ -1193,18 +1193,76 @@ def management_report_page(proposal_id: str, request: Request):
     p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
     if not p:
         conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
+    from app.management_report import build_proposal_content
+    try:
+        pc = build_proposal_content(conn, proposal_id)
+    except ValueError:
+        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
+    conn.close()
+    return render(request, "proposal_content.html", f"Proposal Content {proposal_id}",
+                  user=user, p=dict(p), pc=pc)
+
+
+@app.get("/proposals/{proposal_id}/management-report.md")
+def management_report_md(proposal_id: str, request: Request):
+    conn = get_db()
+    user = get_current_user(request, conn)
+    require_role(user, ["director", "itdsm"])
+    from app.management_report import build_proposal_content
+    try:
+        pc = build_proposal_content(conn, proposal_id)
+    except ValueError:
+        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
+    conn.close()
+    p = pc["proposal"]
+    a = pc["answers"]
+    lines = [
+        f"# Management Report — Proposal Content — {p['title']}", "",
+        f"**Proposal ID:** {p['id']}",
+        f"**Draft version:** v{pc['draft_version']}", "",
+        "## 1. Background & Problem",
+        f"{a.get('REQ-01') or '(not supplied)'}", "",
+        "## 2. Objective",
+        f"{a.get('REQ-02') or '(not supplied)'}", "",
+        "## 3. Proposed Solution & Strategy",
+        f"{a.get('REQ-04') or '(not supplied)'}", "",
+        "## 4. Cost & Resources",
+        f"Cost & funding: {a.get('REQ-07') or '(not supplied)'}",
+        f"Resources: {a.get('REQ-03') or '(not supplied)'}", "",
+        "## 5. Implementation",
+        f"People & facilities: {a.get('REQ-06') or '(not supplied)'}",
+        f"Timeline: {a.get('REQ-09') or '(not supplied)'}", "",
+        "## 6. Expected Outcomes",
+        f"{a.get('REQ-10') or '(not supplied)'}", "",
+        "## 7. Supporting Evidence",
+    ]
+    for e in pc["evidence"]:
+        lines.append(f"- {e['req_code']} ({e['kind']}): {e.get('label') or e.get('link_url') or e.get('original_name') or '—'}")
+    from fastapi.responses import Response
+    return Response(content="\n".join(lines) + "\n", media_type="text/markdown",
+                    headers={"Content-Disposition": f'attachment; filename="proposal-content-{proposal_id}.md"'})
+
+
+@app.get("/proposals/{proposal_id}/verification-summary")
+def verification_summary_page(proposal_id: str, request: Request):
+    conn = get_db()
+    user = get_current_user(request, conn)
+    require_role(user, ["director", "itdsm"])
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    if not p:
+        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
     from app.management_report import build_report
     try:
         report = build_report(conn, proposal_id)
     except ValueError:
         conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
     conn.close()
-    return render(request, "management_report.html", f"Management Report {proposal_id}",
+    return render(request, "management_report.html", f"Verification Summary {proposal_id}",
                   user=user, p=dict(p), report=report)
 
 
-@app.get("/proposals/{proposal_id}/management-report.md")
-def management_report_md(proposal_id: str, request: Request):
+@app.get("/proposals/{proposal_id}/verification-summary.md")
+def verification_summary_md(proposal_id: str, request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
     require_role(user, ["director", "itdsm"])
@@ -1216,16 +1274,15 @@ def management_report_md(proposal_id: str, request: Request):
     conn.close()
     p = report["proposal"]
     lines = [
-        f"# Management Report — {p['title']}", "",
+        f"# Verification Summary — {p['title']}", "",
         f"**Proposal ID:** {p['id']}",
         f"**Draft version:** v{report['draft_version']}",
-        f"**Readiness:** {report['readiness'] or 'n/a'}", "",
-        "## 1. Executive Summary", report["executive_summary"], "",
-        "## 2. Proposal Background & Objectives",
-        f"- Problem (REQ-01): {report['answers'].get('REQ-01') or '(not supplied)'}",
-        f"- Objective (REQ-02): {report['answers'].get('REQ-02') or '(not supplied)'}", "",
+        f"**Readiness:** {report['readiness'] or 'n/a'}",
+        f"**Verification gate:** {report['gate_status'] or 'n/a'}", "",
+        "## 1. Executive Summary",
+        report["executive_summary"], "",
         "## 3. Assessment Methodology",
-        "- Skills: Skill 01 → Skill 02 → Skill 03 → Skill 04",
+        f"- Skills: Skill 01 → Skill 02 → Skill 03 → Skill 04",
         f"- Provider: {report['heavy']['provider'] if report['heavy'] else 'n/a'}",
         f"- KB documents: {report['kb']['documents']}", "",
         "## 5. Evidence & Findings",
@@ -1239,7 +1296,22 @@ def management_report_md(proposal_id: str, request: Request):
         lines.append(f"- {r['ref']} (cited {r['count']}x)")
     from fastapi.responses import Response
     return Response(content="\n".join(lines) + "\n", media_type="text/markdown",
-                    headers={"Content-Disposition": f'attachment; filename="management-report-{proposal_id}.md"'})
+                    headers={"Content-Disposition": f'attachment; filename="verification-summary-{proposal_id}.md"'})
+
+
+@app.get("/proposals/{proposal_id}/management-report-old")
+def _removed_management_report_page(proposal_id: str, request: Request):
+    return RedirectResponse(f"/proposals/{proposal_id}/verification-summary", status_code=303)
+
+
+@app.get("/proposals/{proposal_id}/management-report-old.md")
+def _removed_management_report_md(proposal_id: str, request: Request):
+    return RedirectResponse(f"/proposals/{proposal_id}/verification-summary.md", status_code=303)
+
+
+@app.get("/proposals/{proposal_id}/management-report")
+def _unused_management_report_page_placeholder(proposal_id: str, request: Request):
+    pass
 
 
 @app.get("/admin/users")

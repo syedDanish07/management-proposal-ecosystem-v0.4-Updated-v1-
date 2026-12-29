@@ -159,3 +159,25 @@ def build_report(conn, pid: str) -> dict[str, Any]:
         "readiness": readiness,
         "gate_status": gate_status,
     }
+
+
+def build_proposal_content(conn, pid: str) -> dict[str, Any]:
+    """Proposal Content — what management is being asked to consider.
+
+    Drawn from proposal answers + latest draft. No AI findings or verification here.
+    """
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (pid,)).fetchone()
+    if not p:
+        raise ValueError("proposal not found")
+    p = dict(p)
+    draft = _latest_draft(conn, pid)
+    answers = _answers(conn, pid)
+    evidence = _evidence(conn, pid)
+
+    return {
+        "proposal": p,
+        "draft_version": draft["version"] if draft else 0,
+        "draft_content": draft["content"] if draft else "",
+        "answers": answers,
+        "evidence": evidence,
+    }
