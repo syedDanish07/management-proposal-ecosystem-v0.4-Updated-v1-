@@ -2,7 +2,7 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Heavy Critique <span class="muted" style="font-size:var(--fs-sm);font-weight:400">Skill 04 — Director / ITDSM</span></h1>
+    <h1>Heavy Critique <span class="muted" style="font-size:var(--fs-sm);font-weight:400">Skill 04 — Director / ITSM</span></h1>
     <p class="muted">
       <strong>{{ p.title }}</strong>
       · <code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code>
@@ -22,7 +22,7 @@
 {% if report and report.is_simulated %}
 <div class="flash flash--warn" role="status" style="display:flex;align-items:center;gap:8px">
   <i data-lucide="alert-triangle"></i>
-  <span><strong>SIMULATED — NOT A REAL AI ASSESSMENT.</strong> Advisory second pass for Director / ITDSM. It does not approve or block the proposal.</span>
+  <span><strong>SIMULATED — NOT A REAL AI ASSESSMENT.</strong> Advisory second pass for Director / ITSM. It does not approve or block the proposal.</span>
 </div>
 {% endif %}
 
@@ -48,7 +48,7 @@
   <div class="stat"><span>Readiness</span><b>
     {% if report.readiness_status == 'BLOCKED' %}<span class="pill pill--rejected">BLOCKED</span>
     {% elif report.readiness_status == 'CONDITIONAL' %}<span class="pill pill--needs-revision">CONDITIONAL</span>
-    {% else %}<span class="pill pill--approved">READY FOR DIRECTOR/ITDSM REVIEW</span>{% endif %}
+    {% else %}<span class="pill pill--approved">READY FOR DIRECTOR/ITSM REVIEW</span>{% endif %}
   </b></div>
   <div class="stat"><span>Major</span><b><span class="{% if maj %}pill-red{% else %}pill-green{% endif %}">{{ maj }}</span></b></div>
   <div class="stat"><span>Minor</span><b><span class="pill-amber">{{ minr }}</span></b></div>
