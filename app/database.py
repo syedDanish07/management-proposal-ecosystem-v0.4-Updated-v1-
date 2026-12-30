@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT UNIQUE NOT NULL,
     display_name TEXT NOT NULL,
     department TEXT NOT NULL,
-    role TEXT NOT NULL CHECK(role IN ('employee','supervisor','director','itdsm')),
+    role TEXT NOT NULL CHECK(role IN ('employee','supervisor','director','itsm')),
     password_hash TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1
 );
@@ -263,7 +263,7 @@ CREATE TABLE IF NOT EXISTS critical_verifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,
     verifier_id INTEGER NOT NULL REFERENCES users(id),
-    verifier_role TEXT NOT NULL CHECK(verifier_role IN ('director','itdsm')),
+    verifier_role TEXT NOT NULL CHECK(verifier_role IN ('director','itsm')),
     decision TEXT NOT NULL,
     comments TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
@@ -322,7 +322,7 @@ def init_db():
             "id INTEGER PRIMARY KEY AUTOINCREMENT,"
             "proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,"
             "verifier_id INTEGER NOT NULL REFERENCES users(id),"
-            "verifier_role TEXT NOT NULL CHECK(verifier_role IN ('director','itdsm')),"
+            "verifier_role TEXT NOT NULL CHECK(verifier_role IN ('director','itsm')),"
             "decision TEXT NOT NULL,"
             "comments TEXT NOT NULL DEFAULT '',"
             "created_at TEXT NOT NULL"
@@ -335,12 +335,12 @@ def init_db():
         conn.commit()
         conn.execute("PRAGMA foreign_keys=ON")
 
-    # --- Phase: users.role — drop admin, ensure director + itdsm present (rebuild users table) ---
+    # --- Phase: users.role — drop admin, ensure director + itsm present (rebuild users table) ---
     role_sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
-    needs_rebuild = role_sql and ("'admin'" in (role_sql["sql"] or "") or "'director'" not in (role_sql["sql"] or "") or "'itdsm'" not in (role_sql["sql"] or ""))
+    needs_rebuild = role_sql and ("'admin'" in (role_sql["sql"] or "") or "'director'" not in (role_sql["sql"] or "") or "'itsm'" not in (role_sql["sql"] or ""))
     if needs_rebuild:
-        # Migrate any existing admin users to itdsm before rebuilding
-        conn.execute("UPDATE users SET role='itdsm' WHERE role='admin'")
+        # Migrate any existing admin users to itsm before rebuilding
+        conn.execute("UPDATE users SET role='itsm' WHERE role='admin'")
         conn.commit()
         conn.execute("PRAGMA foreign_keys=OFF")
         conn.execute(
@@ -349,7 +349,7 @@ def init_db():
             "email TEXT UNIQUE NOT NULL,"
             "display_name TEXT NOT NULL,"
             "department TEXT NOT NULL,"
-            "role TEXT NOT NULL CHECK(role IN ('employee','supervisor','director','itdsm')),"
+            "role TEXT NOT NULL CHECK(role IN ('employee','supervisor','director','itsm')),"
             "password_hash TEXT NOT NULL,"
             "active INTEGER NOT NULL DEFAULT 1"
             ")"

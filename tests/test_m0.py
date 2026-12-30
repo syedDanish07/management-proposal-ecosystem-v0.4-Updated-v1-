@@ -59,7 +59,7 @@ def test_login_and_role_dashboards():
         login(c, "supervisor1@companya.example", "DemoSup1!2026")
         assert c.get("/supervisor").status_code == 200
         logout(c)
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         assert c.get("/admin").status_code == 200
 
 
@@ -83,7 +83,7 @@ def test_unauthorised_users_cannot_record_review_decision():
                    follow_redirects=False)
         assert r.status_code == 403, f"employee should be blocked, got {r.status_code}"
         logout(c)
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         tok = csrf_from(c.get("/admin").text)
         r = c.post("/supervisor/proposals/PRP-DEMO0001/decision",
                    data={"decision": "Verified — Ready for Delivery", "comments": "x", "csrf_token": tok},

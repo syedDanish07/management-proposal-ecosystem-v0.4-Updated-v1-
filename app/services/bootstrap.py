@@ -20,9 +20,8 @@ DEMO_USERS = [
     ("employee1@companya.example", "Alex Tan", "Operations", "employee", "DemoEmp1!2026"),
     ("employee2@companya.example", "Bella Wong", "Finance", "employee", "DemoEmp2!2026"),
     ("supervisor1@companya.example", "Chris Lim", "Management", "supervisor", "DemoSup1!2026"),
-    ("admin@companya.example", "Dana Ali", "IT", "itdsm", "DemoAdmin!2026"),
     ("director@companya.example", "Elena Rahman", "Management", "director", "DemoDir1!2026"),
-    ("itdsm@companya.example", "Farid Hassan", "ITDSM", "itdsm", "DemoITD1!2026"),
+    ("itsm@companya.example", "Farid Hassan", "ITSM", "itsm", "DemoITD1!2026"),
 ]
 
 REQUIREMENTS = [

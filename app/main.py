@@ -121,7 +121,7 @@ def home(request: Request):
     conn.close()
     if not user:
         return RedirectResponse("/login", status_code=303)
-    target = {"employee": "/employee", "supervisor": "/supervisor", "director": "/director", "itdsm": "/itdsm"}[user["role"]]
+    target = {"employee": "/employee", "supervisor": "/supervisor", "director": "/director", "itsm": "/itsm"}[user["role"]]
     return RedirectResponse(target, status_code=303)
 
 
@@ -165,7 +165,7 @@ def login_submit(request: Request, email: str = Form(...), password: str = Form(
     token, csrf = make_session_cookie(row["id"])
     audit(conn, row["id"], "LOGIN", "user", str(row["id"]))
     conn.close()
-    target = {"employee": "/employee", "supervisor": "/supervisor", "director": "/director", "itdsm": "/itdsm"}[row["role"]]
+    target = {"employee": "/employee", "supervisor": "/supervisor", "director": "/director", "itsm": "/itsm"}[row["role"]]
     resp = RedirectResponse(target, status_code=303)
     resp.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=settings.SESSION_HTTPS_ONLY, max_age=settings.SESSION_MAX_AGE_SECONDS)
     return resp
@@ -341,8 +341,8 @@ def supervisor_decision(proposal_id: str, request: Request, decision: str = Form
     if decision.startswith("Verified"):
         # Phase 4.1: Verified → Pending Critical Verification. Snapshot moved to Approved (Phase 4.7).
         notify(conn, p["owner_id"], proposal_id, "DECISION", f"Proposal {proposal_id} is now Under Review.")
-        # Notify ITDSM, Director, Admin — they do Critical Verification
-        cv_users = conn.execute("SELECT id FROM users WHERE role IN ('itdsm','director') AND active=1").fetchall()
+        # Notify ITSM, Director, Admin — they do Critical Verification
+        cv_users = conn.execute("SELECT id FROM users WHERE role IN ('itsm','director') AND active=1").fetchall()
         for r_user in cv_users:
             notify(conn, r_user["id"], proposal_id, "CRITICAL_VERIFICATION", f"Proposal {proposal_id} ({p['title']}) is ready for Critical Verification.")
     else:
@@ -358,7 +358,7 @@ def supervisor_decision(proposal_id: str, request: Request, decision: str = Form
 def critical_verifications_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm", "director"])
+    require_role(user, ["itsm", "director"])
     proposals = [dict(r) for r in conn.execute(
         "SELECT p.*, u.display_name AS owner_name FROM proposals p "
         "JOIN users u ON u.id=p.owner_id "
@@ -372,7 +372,7 @@ def critical_verifications_page(request: Request):
 def proposal_critical_verification(proposal_id: str, request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm", "director"])
+    require_role(user, ["itsm", "director"])
     p = conn.execute("SELECT p.*, u.display_name, u.email, u.department AS owner_dept "
                      "FROM proposals p JOIN users u ON u.id=p.owner_id WHERE p.id=?",
                      (proposal_id,)).fetchone()
@@ -403,7 +403,7 @@ def proposal_critical_verification_record(proposal_id: str, request: Request,
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm", "director"])
+    require_role(user, ["itsm", "director"])
     if outcome not in ("Pass", "Fail"):
         conn.close(); raise HTTPException(status_code=400, detail="Invalid outcome — must be Pass or Fail")
     p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
@@ -525,7 +525,7 @@ def proposal_management_decision_record(proposal_id: str, request: Request,
 def admin_categories_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     categories = [dict(r) for r in conn.execute(
         "SELECT c.*, (SELECT COUNT(*) FROM proposals p WHERE p.category_id=c.id) AS proposal_count "
         "FROM categories c ORDER BY c.name"
@@ -540,7 +540,7 @@ def admin_category_create(request: Request, name: str = Form(...), description: 
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     name_clean = name.strip()
     if not name_clean:
         conn.close(); raise HTTPException(status_code=400, detail="Name required")
@@ -563,7 +563,7 @@ def admin_category_toggle(category_id: int, request: Request, csrf_token: str = 
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     row = conn.execute("SELECT is_active FROM categories WHERE id=?", (category_id,)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="Category not found")
@@ -580,7 +580,7 @@ def admin_category_edit(category_id: int, request: Request, name: str = Form(...
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     row = conn.execute("SELECT id FROM categories WHERE id=?", (category_id,)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="Category not found")
@@ -595,7 +595,7 @@ def admin_category_edit(category_id: int, request: Request, name: str = Form(...
 def admin_category_reference_page(category_id: int, request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     cat = conn.execute("SELECT * FROM categories WHERE id=?", (category_id,)).fetchone()
     if not cat:
         conn.close(); raise HTTPException(status_code=404, detail="Category not found")
@@ -613,7 +613,7 @@ async def admin_category_reference_upload(category_id: int, request: Request):
     check_csrf(request, form.get("csrf_token", ""))
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     cat = conn.execute("SELECT id, name FROM categories WHERE id=?", (category_id,)).fetchone()
     if not cat:
         conn.close(); raise HTTPException(status_code=404, detail="Category not found")
@@ -656,7 +656,7 @@ def admin_category_reference_delete(category_id: int, ref_id: int, request: Requ
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     row = conn.execute("SELECT * FROM category_references WHERE id=? AND category_id=?", (ref_id, category_id)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="Reference not found")
@@ -670,7 +670,7 @@ def admin_category_reference_delete(category_id: int, ref_id: int, request: Requ
 def admin_dashboard(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     users = [dict(r) for r in conn.execute("SELECT * FROM users ORDER BY id").fetchall()]
     skill_files = [dict(r) for r in conn.execute("SELECT * FROM skill_files ORDER BY filename").fetchall()]
     notes = [dict(r) for r in conn.execute("SELECT * FROM methodology_notes").fetchall()]
@@ -731,11 +731,11 @@ def director_dashboard(request: Request):
                   all_proposals=all_proposals)
 
 
-@app.get("/itdsm")
-def itdsm_dashboard(request: Request):
+@app.get("/itsm")
+def itsm_dashboard(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     cv_queue = [dict(r) for r in conn.execute(
         "SELECT p.*, u.display_name AS owner_name FROM proposals p "
         "JOIN users u ON u.id=p.owner_id "
@@ -748,7 +748,7 @@ def itdsm_dashboard(request: Request):
         "WHERE p.status NOT IN ('Draft','Deleted') ORDER BY p.created_at DESC LIMIT 50"
     ).fetchall()]
     conn.close()
-    return render(request, "itdsm.html", "ITDSM Dashboard", user=user, cv_queue=cv_queue, proposals=proposals)
+    return render(request, "itsm.html", "ITSM Dashboard", user=user, cv_queue=cv_queue, proposals=proposals)
 
 
 @app.post("/employee/proposals/{proposal_id}/delete")
@@ -1122,7 +1122,7 @@ def ai_result_page(proposal_id: str, request: Request):
 def heavy_critique_page(proposal_id: str, request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["director", "itdsm"])
+    require_role(user, ["director", "itsm"])
     p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
     if not p:
         conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
@@ -1161,7 +1161,7 @@ def heavy_critique_run(proposal_id: str, request: Request, csrf_token: str = For
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["director", "itdsm"])
+    require_role(user, ["director", "itsm"])
     p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
     if not p:
         conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
@@ -1196,7 +1196,7 @@ def heavy_critique_run(proposal_id: str, request: Request, csrf_token: str = For
 def admin_users_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     users = [dict(r) for r in conn.execute("SELECT * FROM users ORDER BY id").fetchall()]
     conn.close()
     return render(request, "admin_users.html", "Users", user=user, users=users)
@@ -1209,8 +1209,8 @@ def admin_create_user(request: Request, email: str = Form(...), display_name: st
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
-    if role not in ("employee", "supervisor", "director", "itdsm"):
+    require_role(user, ["itsm"])
+    if role not in ("employee", "supervisor", "director", "itsm"):
         conn.close(); raise HTTPException(status_code=400, detail="Invalid role")
     try:
         conn.execute(
@@ -1229,7 +1229,7 @@ def admin_toggle_user(uid: int, request: Request, csrf_token: str = Form(...)):
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     row = conn.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="User not found")
@@ -1244,7 +1244,7 @@ def admin_toggle_user(uid: int, request: Request, csrf_token: str = Form(...)):
 def admin_routing_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     routes = [dict(r) for r in conn.execute(
         "SELECT rr.*, u.display_name FROM reviewer_routing rr JOIN users u ON u.id=rr.reviewer_id ORDER BY rr.department"
     ).fetchall()]
@@ -1258,7 +1258,7 @@ def admin_set_routing(request: Request, department: str = Form(...), reviewer_id
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     conn.execute(
         "INSERT INTO reviewer_routing (department, reviewer_id, updated_at) VALUES (?,?,?) "
         "ON CONFLICT(department) DO UPDATE SET reviewer_id=excluded.reviewer_id, updated_at=excluded.updated_at",
@@ -1272,7 +1272,7 @@ def admin_set_routing(request: Request, department: str = Form(...), reviewer_id
 def admin_kb_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     docs = [dict(r) for r in conn.execute(
         "SELECT d.*, (SELECT COUNT(*) FROM kb_versions v WHERE v.document_id=d.id) AS version_count, "
         "(SELECT MAX(version) FROM kb_versions v WHERE v.document_id=d.id) AS latest_version "
@@ -1288,7 +1288,7 @@ def admin_kb_create(request: Request, title: str = Form(...), provenance: str = 
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     cur = conn.execute("INSERT INTO kb_documents (title, provenance, created_at) VALUES (?,?,?)",
                        (title.strip(), provenance.strip(), utcnow()))
     doc_id = cur.lastrowid
@@ -1305,7 +1305,7 @@ def admin_kb_add_version(doc_id: int, request: Request, content: str = Form(...)
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     doc = conn.execute("SELECT * FROM kb_documents WHERE id=?", (doc_id,)).fetchone()
     if not doc:
         conn.close(); raise HTTPException(status_code=404, detail="Document not found")
@@ -1321,7 +1321,7 @@ def admin_kb_add_version(doc_id: int, request: Request, content: str = Form(...)
 def admin_kb_view(doc_id: int, request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     doc = conn.execute("SELECT * FROM kb_documents WHERE id=?", (doc_id,)).fetchone()
     if not doc:
         conn.close(); raise HTTPException(status_code=404, detail="Document not found")
@@ -1333,7 +1333,7 @@ def admin_kb_view(doc_id: int, request: Request):
 def admin_skill_files_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     originals = [dict(r) for r in conn.execute("SELECT * FROM skill_files ORDER BY filename").fetchall()]
     versions = [dict(r) for r in conn.execute(
         "SELECT v.*, u.display_name AS created_by_name FROM skill_file_versions v "
@@ -1349,7 +1349,7 @@ async def admin_skill_file_add_version(request: Request):
     check_csrf(request, form.get("csrf_token", ""))
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     filename = str(form.get("filename", "")).strip()
     version_label = str(form.get("version_label", "")).strip()
     note = str(form.get("note", "")).strip()
@@ -1386,7 +1386,7 @@ def admin_skill_file_activate(vid: int, request: Request, csrf_token: str = Form
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     row = conn.execute("SELECT * FROM skill_file_versions WHERE id=?", (vid,)).fetchone()
     if not row:
         conn.close(); raise HTTPException(status_code=404, detail="Version not found")
@@ -1453,7 +1453,7 @@ def proposal_docx(proposal_id: str, request: Request):
 def admin_files_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     templates_rows = [dict(r) for r in conn.execute(
         "SELECT t.*, u.display_name AS created_by_name FROM template_files t "
         "LEFT JOIN users u ON u.id=t.created_by ORDER BY t.template_key, t.id DESC"
@@ -1468,7 +1468,7 @@ async def admin_files_upload(request: Request):
     check_csrf(request, form.get("csrf_token", ""))
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     template_key = str(form.get("template_key", "")).strip()
     version_label = str(form.get("version_label", "")).strip() or "v1"
     note = str(form.get("note", "")).strip()
@@ -1507,7 +1507,7 @@ async def admin_files_upload(request: Request):
 def admin_analytics_page(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
 
     by_status = [dict(r) for r in conn.execute(
         "SELECT status, COUNT(*) AS n FROM proposals GROUP BY status ORDER BY n DESC").fetchall()]
@@ -1670,12 +1670,12 @@ def director_analytics(request: Request):
                   recent_decisions=recent_decisions, decision_counts=decision_counts,
                   approval_rate=approval_rate)
 
-@app.get("/itdsm/system")
-def itdsm_system(request: Request):
+@app.get("/itsm/system")
+def itsm_system(request: Request):
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
-    unlocked = request.cookies.get("itdsm_unlocked") == "1"
+    require_role(user, ["itsm"])
+    unlocked = request.cookies.get("itsm_unlocked") == "1"
     users_by_role = [dict(r) for r in conn.execute(
         "SELECT role, count(*) as n, sum(active) as active FROM users GROUP BY role"
     )]
@@ -1712,88 +1712,88 @@ def itdsm_system(request: Request):
         "SELECT id, email, display_name, role, department, active FROM users ORDER BY id"
     )]
     conn.close()
-    return render(request, "itdsm_system.html", "ITDSM System",
+    return render(request, "itsm_system.html", "ITSM System",
                   unlocked=unlocked, users_by_role=users_by_role, gate_health=gate_health,
                   cv_pending=cv_pending, cv_records=cv_records, audit_recent=audit_recent,
                   skill_files=skill_files, templates=templates, users=users)
 
-# ── ITDSM write actions (all require unlocked cookie + audit) ──
-@app.post("/itdsm/system/skill-file/{sf_id}/activate")
-def itdsm_activate_skill_file(request: Request, sf_id: int, csrf_token: str = Form(...)):
+# ── ITSM write actions (all require unlocked cookie + audit) ──
+@app.post("/itsm/system/skill-file/{sf_id}/activate")
+def itsm_activate_skill_file(request: Request, sf_id: int, csrf_token: str = Form(...)):
     check_csrf(request, csrf_token)
-    if request.cookies.get("itdsm_unlocked") != "1":
-        return RedirectResponse("/itdsm/system?locked=1", status_code=303)
+    if request.cookies.get("itsm_unlocked") != "1":
+        return RedirectResponse("/itsm/system?locked=1", status_code=303)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     row = conn.execute("SELECT filename FROM skill_file_versions WHERE id=?", (sf_id,)).fetchone()
     if row:
         conn.execute("UPDATE skill_file_versions SET is_active=0 WHERE filename=?", (row["filename"],))
         conn.execute("UPDATE skill_file_versions SET is_active=1 WHERE id=?", (sf_id,))
-        audit(conn, user["id"], "ITDSM ACTIVATE SKILL FILE", "skill_file_version", str(sf_id), row["filename"])
+        audit(conn, user["id"], "ITSM ACTIVATE SKILL FILE", "skill_file_version", str(sf_id), row["filename"])
         conn.commit()
     conn.close()
-    return RedirectResponse("/itdsm/system?done=1", status_code=303)
+    return RedirectResponse("/itsm/system?done=1", status_code=303)
 
-@app.post("/itdsm/system/template/{tpl_id}/activate")
-def itdsm_activate_template(request: Request, tpl_id: int, csrf_token: str = Form(...)):
+@app.post("/itsm/system/template/{tpl_id}/activate")
+def itsm_activate_template(request: Request, tpl_id: int, csrf_token: str = Form(...)):
     check_csrf(request, csrf_token)
-    if request.cookies.get("itdsm_unlocked") != "1":
-        return RedirectResponse("/itdsm/system?locked=1", status_code=303)
+    if request.cookies.get("itsm_unlocked") != "1":
+        return RedirectResponse("/itsm/system?locked=1", status_code=303)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     row = conn.execute("SELECT template_key FROM template_files WHERE id=?", (tpl_id,)).fetchone()
     if row:
         conn.execute("UPDATE template_files SET is_active=0 WHERE template_key=?", (row["template_key"],))
         conn.execute("UPDATE template_files SET is_active=1 WHERE id=?", (tpl_id,))
-        audit(conn, user["id"], "ITDSM ACTIVATE TEMPLATE", "template_file", str(tpl_id), row["template_key"])
+        audit(conn, user["id"], "ITSM ACTIVATE TEMPLATE", "template_file", str(tpl_id), row["template_key"])
         conn.commit()
     conn.close()
-    return RedirectResponse("/itdsm/system?done=1", status_code=303)
+    return RedirectResponse("/itsm/system?done=1", status_code=303)
 
-@app.post("/itdsm/system/user/{uid}/toggle")
-def itdsm_toggle_user(request: Request, uid: int, csrf_token: str = Form(...)):
+@app.post("/itsm/system/user/{uid}/toggle")
+def itsm_toggle_user(request: Request, uid: int, csrf_token: str = Form(...)):
     check_csrf(request, csrf_token)
-    if request.cookies.get("itdsm_unlocked") != "1":
-        return RedirectResponse("/itdsm/system?locked=1", status_code=303)
+    if request.cookies.get("itsm_unlocked") != "1":
+        return RedirectResponse("/itsm/system?locked=1", status_code=303)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     target = conn.execute("SELECT email, role, active FROM users WHERE id=?", (uid,)).fetchone()
     if target:
-        # safety: don't deactivate the last active itdsm
-        if target["role"] == "itdsm" and target["active"]:
-            itdsm_count = conn.execute(
-                "SELECT count(*) FROM users WHERE role='itdsm' AND active=1"
+        # safety: don't deactivate the last active itsm
+        if target["role"] == "itsm" and target["active"]:
+            itsm_count = conn.execute(
+                "SELECT count(*) FROM users WHERE role='itsm' AND active=1"
             ).fetchone()[0]
-            if itdsm_count <= 1:
+            if itsm_count <= 1:
                 conn.close()
-                return RedirectResponse("/itdsm/system?error=last_itdsm", status_code=303)
+                return RedirectResponse("/itsm/system?error=last_itsm", status_code=303)
         new_active = 0 if target["active"] else 1
         conn.execute("UPDATE users SET active=? WHERE id=?", (new_active, uid))
-        audit(conn, user["id"], "ITDSM USER TOGGLE", "user", str(uid),
+        audit(conn, user["id"], "ITSM USER TOGGLE", "user", str(uid),
               f"{target['email']} -> active={new_active}")
         conn.commit()
     conn.close()
-    return RedirectResponse("/itdsm/system?done=1", status_code=303)
+    return RedirectResponse("/itsm/system?done=1", status_code=303)
 
-@app.post("/itdsm/system/unlock")
-def itdsm_system_unlock(request: Request, csrf_token: str = Form(...)):
+@app.post("/itsm/system/unlock")
+def itsm_system_unlock(request: Request, csrf_token: str = Form(...)):
     check_csrf(request, csrf_token)
     conn = get_db()
     user = get_current_user(request, conn)
-    require_role(user, ["itdsm"])
+    require_role(user, ["itsm"])
     conn.close()
-    resp = RedirectResponse("/itdsm/system", status_code=303)
-    resp.set_cookie("itdsm_unlocked", "1", max_age=300, httponly=True)
+    resp = RedirectResponse("/itsm/system", status_code=303)
+    resp.set_cookie("itsm_unlocked", "1", max_age=300, httponly=True)
     return resp
 
-@app.post("/itdsm/system/lock")
-def itdsm_system_lock(request: Request, csrf_token: str = Form(...)):
+@app.post("/itsm/system/lock")
+def itsm_system_lock(request: Request, csrf_token: str = Form(...)):
     check_csrf(request, csrf_token)
-    resp = RedirectResponse("/itdsm/system", status_code=303)
-    resp.delete_cookie("itdsm_unlocked")
+    resp = RedirectResponse("/itsm/system", status_code=303)
+    resp.delete_cookie("itsm_unlocked")
     return resp
 
 
@@ -1837,7 +1837,7 @@ def _can_view_proposal(conn, user, proposal_id):
     if not p:
         return None, False
     role = user["role"]
-    if role in ("director", "itdsm"):
+    if role in ("director", "itsm"):
         return dict(p), True
     if role == "employee":
         return dict(p), (p["owner_id"] == user["id"])

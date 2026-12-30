@@ -102,7 +102,7 @@ def test_create_proposal_with_invalid_category_returns_400():
 
 def test_admin_can_access_categories_page():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         r = c.get("/admin/categories")
         assert r.status_code == 200
         assert "Categories" in r.text
@@ -131,7 +131,7 @@ def test_non_admin_blocked_from_admin_categories():
 
 def test_admin_can_add_category():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         tok = csrf_from(c.get("/admin/categories").text)
         r = c.post("/admin/categories",
                    data={"name": "Data Governance", "description": "Data management",
@@ -151,7 +151,7 @@ def test_admin_can_add_category():
 
 def test_admin_can_toggle_category():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         conn = get_db()
         row = conn.execute("SELECT id FROM categories WHERE name='Business'").fetchone()
         conn.close()
@@ -172,7 +172,7 @@ def test_admin_can_toggle_category():
 
 def test_admin_can_upload_category_reference():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         conn = get_db()
         row = conn.execute("SELECT id FROM categories WHERE name='Education'").fetchone()
         conn.close()
@@ -198,7 +198,7 @@ def test_admin_can_upload_category_reference():
 def test_admin_can_delete_category_reference():
     with TestClient(app) as c:
         # Setup: create a category + upload a reference (self-contained)
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         conn = get_db()
         # Ensure a dedicated category exists for this test
         cat_row = conn.execute("SELECT id FROM categories WHERE name='Education'").fetchone()
@@ -231,7 +231,7 @@ def test_admin_can_delete_category_reference():
 
 def test_pipeline_uses_category_reference():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         # Create/ensure a category + reference
         tok = csrf_from(c.get("/admin/categories").text)
         c.post("/admin/categories",

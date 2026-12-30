@@ -69,7 +69,7 @@ def test_no_template_falls_back_to_old_osit_draft():
 
 def test_template_uploaded_and_used_in_draft():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         page = c.get("/admin/files")
         tok = csrf_from(page.text)
         files = {"file": ("primary.md", PRIMARY_7SECTION_MD.encode("utf-8"), "text/markdown")}
@@ -98,7 +98,7 @@ def test_template_uploaded_and_used_in_draft():
 def test_pipeline_uses_template_when_active():
     with TestClient(app) as c:
         # Step 1: admin uploads the primary 7-section template (self-contained)
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         page = c.get("/admin/files")
         tok = csrf_from(page.text)
         files = {"file": ("primary.md", PRIMARY_7SECTION_MD.encode("utf-8"), "text/markdown")}

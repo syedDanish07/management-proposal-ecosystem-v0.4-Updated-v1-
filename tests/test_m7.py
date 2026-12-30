@@ -31,7 +31,7 @@ def login(client, email: str, password: str):
 
 def test_admin_can_access_files_page():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         r = c.get("/admin/files")
         assert r.status_code == 200
         assert "Template Files" in r.text
@@ -46,7 +46,7 @@ def test_employee_cannot_access_files_page():
 
 def test_upload_md_template_and_auto_activate():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         page = c.get("/admin/files")
         tok = csrf_from(page.text)
         md_bytes = b"# Test template\n\nSome content."
@@ -64,7 +64,7 @@ def test_upload_md_template_and_auto_activate():
 
 def test_upload_new_version_deactivates_old():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         page = c.get("/admin/files")
         tok = csrf_from(page.text)
         # Upload v1 first (self-contained — does not depend on other tests)
@@ -87,7 +87,7 @@ def test_upload_new_version_deactivates_old():
 
 def test_upload_pdf_stored_as_binary():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         page = c.get("/admin/files")
         tok = csrf_from(page.text)
         pdf_bytes = b"%PDF-1.4 dummy"
@@ -106,7 +106,7 @@ def test_upload_pdf_stored_as_binary():
 
 def test_upload_requires_template_key():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         page = c.get("/admin/files")
         tok = csrf_from(page.text)
         files = {"file": ("x.md", b"x", "text/markdown")}

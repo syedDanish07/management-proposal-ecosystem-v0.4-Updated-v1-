@@ -1,4 +1,4 @@
-"""Regression tests for Skill 04 — Heavy Critique (Director/ITDSM only)."""
+"""Regression tests for Skill 04 — Heavy Critique (Director/ITSM only)."""
 import re
 
 from fastapi.testclient import TestClient
@@ -35,7 +35,7 @@ def _first_proposal_id() -> str:
     return str(row["id"])
 
 
-# ---------- RBAC: non-director/itdsm must get 403 on GET & POST ----------
+# ---------- RBAC: non-director/itsm must get 403 on GET & POST ----------
 
 def test_non_allowed_roles_get_403():
     for email, pwd in [
@@ -59,7 +59,7 @@ def test_non_allowed_roles_get_403():
 def test_allowed_roles_can_view():
     for email, pwd in [
         ("director@companya.example", "DemoDir1!2026"),
-        ("itdsm@companya.example", "DemoITD1!2026"),
+        ("itsm@companya.example", "DemoITD1!2026"),
     ]:
         with TestClient(app) as c:
             login(c, email, pwd)
@@ -83,7 +83,7 @@ def test_simulated_heavy_critique_shape():
         draft, "Title: X", prior, "RETURNED FOR REVISION", ""
     )
     assert out["readiness_status"] in (
-        "BLOCKED", "CONDITIONAL", "READY FOR DIRECTOR/ITDSM REVIEW"
+        "BLOCKED", "CONDITIONAL", "READY FOR DIRECTOR/ITSM REVIEW"
     )
     assert isinstance(out["findings"], list)
     assert any(f["issue_id"].startswith("HC-") for f in out["findings"])

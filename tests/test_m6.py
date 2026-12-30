@@ -1,4 +1,4 @@
-"""Milestone 6 — Director and ITDSM role tests."""
+"""Milestone 6 — Director and ITSM role tests."""
 import os
 import re
 import tempfile
@@ -40,10 +40,10 @@ def test_director_login_redirects_to_director_dashboard():
         assert r.headers.get("location") == "/director", f"expected redirect to /director, got {r.headers.get('location')}"
 
 
-def test_itdsm_login_redirects_to_itdsm_dashboard():
+def test_itsm_login_redirects_to_itsm_dashboard():
     with TestClient(app) as c:
-        r = login(c, "itdsm@companya.example", "DemoITD1!2026")
-        assert r.headers.get("location") == "/itdsm", f"expected redirect to /itdsm, got {r.headers.get('location')}"
+        r = login(c, "itsm@companya.example", "DemoITD1!2026")
+        assert r.headers.get("location") == "/itsm", f"expected redirect to /itsm, got {r.headers.get('location')}"
 
 
 def test_director_can_access_director_dashboard():
@@ -54,12 +54,12 @@ def test_director_can_access_director_dashboard():
         assert "Director Dashboard" in r.text
 
 
-def test_itdsm_can_access_itdsm_dashboard():
+def test_itsm_can_access_itsm_dashboard():
     with TestClient(app) as c:
-        login(c, "itdsm@companya.example", "DemoITD1!2026")
-        r = c.get("/itdsm")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
+        r = c.get("/itsm")
         assert r.status_code == 200
-        assert "ITDSM Dashboard" in r.text
+        assert "ITSM Dashboard" in r.text
 
 
 def test_employee_cannot_access_director_dashboard():
@@ -69,8 +69,8 @@ def test_employee_cannot_access_director_dashboard():
         assert r.status_code == 403
 
 
-def test_supervisor_cannot_access_itdsm_dashboard():
+def test_supervisor_cannot_access_itsm_dashboard():
     with TestClient(app) as c:
         login(c, "supervisor1@companya.example", "DemoSup1!2026")
-        r = c.get("/itdsm")
+        r = c.get("/itsm")
         assert r.status_code == 403

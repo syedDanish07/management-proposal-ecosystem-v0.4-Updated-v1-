@@ -58,7 +58,7 @@ def logout(client):
     client.post("/logout", data={"csrf_token": tok}, follow_redirects=False)
 
 
-def cv_pass(c, pid, reviewer="itdsm@companya.example", pw="DemoITD1!2026"):
+def cv_pass(c, pid, reviewer="itsm@companya.example", pw="DemoITD1!2026"):
     login(c, reviewer, pw)
     tok = csrf_from(c.get("/critical-verifications").text)
     r = c.post(f"/proposals/{pid}/critical-verification",
@@ -118,7 +118,7 @@ def test_approved_decision_creates_snapshot_and_approved_banner():
                    follow_redirects=False)
         assert r.status_code == 303
         logout(c)
-        # ITDSM CV Pass → Pending Management Decision
+        # ITSM CV Pass → Pending Management Decision
         cv_pass(c, "PRP-DEMO0001")
         # Director Approved → Approved + snapshot
         director_approve(c, "PRP-DEMO0001")
@@ -171,7 +171,7 @@ def test_approved_proposal_is_locked():
                    follow_redirects=False)
         assert r.status_code == 303
         logout(c)
-        # ITDSM CV Pass
+        # ITSM CV Pass
         cv_pass(c, "PRP-DEMO0001")
         # Director Approved
         director_approve(c, "PRP-DEMO0001")

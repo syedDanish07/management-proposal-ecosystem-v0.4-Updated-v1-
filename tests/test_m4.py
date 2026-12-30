@@ -31,7 +31,7 @@ def logout(client):
 
 def test_admin_can_list_and_create_user_and_non_admin_blocked():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         r = c.get("/admin/users")
         assert r.status_code == 200
         tok = csrf_from(r.text)
@@ -54,7 +54,7 @@ def test_admin_can_list_and_create_user_and_non_admin_blocked():
 def test_routing_assigns_reviewer_on_submit():
     with TestClient(app) as c:
         # admin sets routing: Operations -> supervisor1
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         tok = csrf_from(c.get("/admin/routing").text)
         conn = get_db()
         sup = conn.execute("SELECT id FROM users WHERE email='supervisor1@companya.example'").fetchone()["id"]
@@ -81,7 +81,7 @@ def test_routing_assigns_reviewer_on_submit():
 
 def test_kb_create_and_version_separate_from_skill_files():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         tok = csrf_from(c.get("/admin/kb").text)
         r = c.post("/admin/kb", data={
             "csrf_token": tok, "title": "Sample KB Policy", "provenance": "Training example",
@@ -111,7 +111,7 @@ def test_kb_create_and_version_separate_from_skill_files():
 
 def test_skill_file_version_add_activate_and_originals_unchanged():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         assert c.get("/admin/skill-files").status_code == 200
         tok = csrf_from(c.get("/admin/skill-files").text)
         r = c.post("/admin/skill-files/version", data={
@@ -147,7 +147,7 @@ def test_skill_file_version_add_activate_and_originals_unchanged():
 
 def test_admin_analytics_page_and_permissions():
     with TestClient(app) as c:
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         r = c.get("/admin/analytics")
         assert r.status_code == 200
         assert "Proposals by status" in r.text
@@ -163,7 +163,7 @@ def test_admin_analytics_page_and_permissions():
 def test_supervisor_queue_filtered_to_routed_or_unrouted():
     with TestClient(app) as c:
         # admin creates a second supervisor and routes Finance to them
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         tok = csrf_from(c.get("/admin/users").text)
         c.post("/admin/users", data={
             "csrf_token": tok, "email": "supervisor2@companya.example", "display_name": "Second Supervisor",
@@ -213,7 +213,7 @@ def test_supervisor_queue_filtered_to_routed_or_unrouted():
 def test_supervisor_review_page_respects_assignment():
     with TestClient(app) as c:
         # admin creates a second supervisor and routes Finance to them
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         tok = csrf_from(c.get("/admin/users").text)
         c.post("/admin/users", data={
             "csrf_token": tok, "email": "supervisor3@companya.example", "display_name": "Third Supervisor",
@@ -258,7 +258,7 @@ def test_supervisor_review_page_respects_assignment():
 def test_unassigned_supervisor_blocked_on_all_proposal_endpoints():
     with TestClient(app) as c:
         # admin creates supervisor2 and routes Finance to them
-        login(c, "admin@companya.example", "DemoAdmin!2026")
+        login(c, "itsm@companya.example", "DemoITD1!2026")
         tok = csrf_from(c.get("/admin/users").text)
         c.post("/admin/users", data={
             "csrf_token": tok, "email": "supervisor4@companya.example", "display_name": "Fourth Supervisor",

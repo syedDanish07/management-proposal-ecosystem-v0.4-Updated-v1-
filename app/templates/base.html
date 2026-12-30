@@ -24,7 +24,7 @@
   {% if user %}
     {% if user.role == 'employee' %}<a href="/employee" class="nav-link"><i data-lucide="folder"></i>My Proposals</a>{% endif %}
     {% if user.role == 'supervisor' %}<a href="/supervisor" class="nav-link"><i data-lucide="inbox"></i>Review Queue</a>{% endif %}
-    {% if user.role == 'itdsm' %}
+    {% if user.role == 'itsm' %}
       <a href="/admin" class="nav-link"><i data-lucide="layout-grid"></i>System</a>
       <a href="/admin/categories" class="nav-link"><i data-lucide="tags"></i>Categories</a>
       <a href="/critical-verifications" class="nav-link"><i data-lucide="shield-check"></i>CV Queue</a>
@@ -35,9 +35,9 @@
       <a href="/director/analytics" class="nav-link"><i data-lucide="bar-chart-3"></i>Analytics</a>
       <a href="/critical-verifications" class="nav-link"><i data-lucide="shield-check"></i>CV Queue</a>
     {% endif %}
-    {% if user.role == 'itdsm' %}
-      <a href="/itdsm" class="nav-link"><i data-lucide="server"></i>ITSM</a>
-      <a href="/itdsm/system" class="nav-link"><i data-lucide="terminal"></i>System</a>
+    {% if user.role == 'itsm' %}
+      <a href="/itsm" class="nav-link"><i data-lucide="server"></i>ITSM</a>
+      <a href="/itsm/system" class="nav-link"><i data-lucide="terminal"></i>System</a>
       <a href="/critical-verifications" class="nav-link"><i data-lucide="shield-check"></i>CV Queue</a>
     {% endif %}
     <a href="/help" class="nav-link"><i data-lucide="help-circle"></i>Help</a>

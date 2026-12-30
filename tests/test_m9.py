@@ -68,7 +68,7 @@ def supervisor_verify(c, pid):
 
 
 def cv_pass(c, pid):
-    login(c, "itdsm@companya.example", "DemoITD1!2026")
+    login(c, "itsm@companya.example", "DemoITD1!2026")
     tok = csrf_from(c.get("/critical-verifications").text)
     r = c.post(f"/proposals/{pid}/critical-verification",
                data={"outcome": "Pass", "comments": "CV ok", "csrf_token": tok},
@@ -78,7 +78,7 @@ def cv_pass(c, pid):
 
 
 def cv_fail(c, pid):
-    login(c, "itdsm@companya.example", "DemoITD1!2026")
+    login(c, "itsm@companya.example", "DemoITD1!2026")
     tok = csrf_from(c.get("/critical-verifications").text)
     r = c.post(f"/proposals/{pid}/critical-verification",
                data={"outcome": "Fail", "comments": "CV failed — needs changes", "csrf_token": tok},
@@ -218,7 +218,7 @@ def test_cv_fail_notifies_supervisor_and_employee():
 
 
 # ----------------------------------------------------------------------------
-# 6. CV can be recorded by ITDSM / Director / Admin
+# 6. CV can be recorded by ITSM / Director / Admin
 # ----------------------------------------------------------------------------
 
 def _try_cv_as(c, email, password, pid, expect_status=303):
@@ -231,12 +231,12 @@ def _try_cv_as(c, email, password, pid, expect_status=303):
     return r.status_code
 
 
-def test_cv_can_be_recorded_by_itdsm_or_director_or_admin():
+def test_cv_can_be_recorded_by_itsm_or_director_or_admin():
     # Test 3 separate flows — each in its own DB state
     for role_email, role_pw, role_label in [
-        ("itdsm@companya.example", "DemoITD1!2026", "ITDSM"),
+        ("itsm@companya.example", "DemoITD1!2026", "ITSM"),
         ("director@companya.example", "DemoDir1!2026", "Director"),
-        ("admin@companya.example", "DemoAdmin!2026", "Admin"),
+        ("itsm@companya.example", "DemoITD1!2026", "Admin"),
     ]:
         with TestClient(app) as c:
             # Use a unique proposal id per role to avoid collisions
@@ -282,8 +282,8 @@ def test_management_decision_requires_director():
         for email, pw, label in [
             ("employee1@companya.example", "DemoEmp1!2026", "employee"),
             ("supervisor1@companya.example", "DemoSup1!2026", "supervisor"),
-            ("itdsm@companya.example", "DemoITD1!2026", "ITDSM"),
-            ("admin@companya.example", "DemoAdmin!2026", "admin"),
+            ("itsm@companya.example", "DemoITD1!2026", "ITSM"),
+            ("itsm@companya.example", "DemoITD1!2026", "admin"),
         ]:
             login(c, email, pw)
             r = c.get("/proposals/PRP-DEMO0001/management-decision")
