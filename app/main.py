@@ -1882,6 +1882,10 @@ def _report_blocks(conn, proposal_id, report_type):
             ("h2", "KFA 2.0 Draft"),
         ]
         blocks.extend(_md_blocks_to_lines(pc.get("draft_content") or "(no draft)"))
+        if p.get("status") == "Approved":
+            from app.services.documents import _collect, verification_summary
+            blocks.append(("h2", "Verification Summary"))
+            blocks.append(("p", verification_summary(_collect(conn, proposal_id))))
         return blocks
 
     if report_type == "verification-summary":
