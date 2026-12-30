@@ -128,7 +128,7 @@ def run_pipeline(conn, proposal_id: str) -> dict:
     kb_context = _build_kb_context(conn, query)
     from app.services.documents import _collect, verification_summary
     _vdata = _collect(conn, proposal_id)
-    _verification = verification_summary(_vdata) if _vdata["proposal"].get("status") == "Approved" else ""
+    _verification = verification_summary(_vdata) if _vdata["p"].get("status") == "Approved" else ""
     draft = provider.generate_draft(inputs, texts["management_proposal_v0_1.md"], template_text, category_context, kb_context, verification=_verification)
     findings = provider.critique(draft, p["title"], texts["critique_skill_file_v0_1.md"], kb_context)
     findings = findings + _quality_findings(conn, proposal_id, answers)
