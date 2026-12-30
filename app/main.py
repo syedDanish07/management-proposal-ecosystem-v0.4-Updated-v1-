@@ -1994,6 +1994,20 @@ def verification_summary_page(proposal_id: str, request: Request):
                   missing=missing)
 
 
+
+@app.get("/proposals/{proposal_id}/template-with-answers")
+def template_with_answers_page(proposal_id: str, request: Request):
+    conn = get_db(); user = get_current_user(request, conn)
+    p, ok = _can_view_proposal(conn, user, proposal_id)
+    if not p: conn.close(); raise HTTPException(404, "Proposal not found")
+    if not ok: conn.close(); raise HTTPException(403, "Forbidden")
+    blocks = _report_blocks(conn, proposal_id, "template-with-answers")
+    conn.close()
+    if blocks is None: raise HTTPException(404)
+    return render(request, "report_blocks_view.html", f"Template with Answers {proposal_id}",
+                  user=user, p=p, blocks=blocks, report_title="KFA 2.0 Template with Answers")
+
+
 @app.get("/proposals/{proposal_id}/proposal-content")
 def proposal_content_page(proposal_id: str, request: Request):
     conn = get_db(); user = get_current_user(request, conn)

@@ -60,168 +60,261 @@ class SimulatedProvider(AIProvider):
         return "\n".join(lines)
 
     def _draft_from_primary_template(self, inputs: dict, template_text: str, category_context: str = "", verification: str = "") -> str:
-        """SIMULATED KFA 2.0 draft with real answer mapping."""
+        """SIMULATED KFA V2 (SCAMPERIA / BPR 11-section) draft with REQ answer mapping."""
         title = inputs.get("title") or "Untitled"
         department = inputs.get("department") or ""
         kfa_type = inputs.get("kfa_type") or ""
         category_name = inputs.get("category_name") or ""
 
         def v(code):
-            return inputs.get(code) or "[Missing Data]"
+            return inputs.get(code) or "[To be confirmed]"
 
-        ministry = department or "[To be confirmed by author]"
-        kfa_cat = category_name or kfa_type or "[To be confirmed by author]"
-        project_lead = extract_after(v("REQ-06"), "managed by", ["supported by"]) or "[To be confirmed]"
-        impl_period = extract_after(v("REQ-09"), "proposed implementation period is", ["\n"]) or "[To be confirmed]"
-        if impl_period and not impl_period.endswith("."):
-            impl_period = impl_period.rstrip(".") + "."
+        def _split_lines(text, limit=6):
+            import re
+            if not text:
+                return []
+            parts = [x.strip() for x in re.split(r"\n+|(?<=[.!?])\s+", text) if x.strip()]
+            return parts[:limit]
 
-        req10 = v("REQ-10")
-        baseline_rows = parse_baseline_rows(req10)
+        def _extract_after(text, anchor, stops):
+            if not text or anchor not in text:
+                return ""
+            rest = text.split(anchor, 1)[1].lstrip(" ,:;-\n")
+            for st in stops:
+                if st in rest:
+                    rest = rest.split(st, 1)[0]
+            return rest.strip(" ,.;\n")
 
+        project_lead = _extract_after(v("REQ-06"), "managed by", ["supported by"]) or "[To be confirmed]"
+        impl_period = _extract_after(v("REQ-09"), "proposed implementation period is", ["\n"]) or "[To be confirmed]"
+        preferred = _extract_after(v("REQ-04"), "Preferred solution", ["Company A recommends", "\n\n"]) or "[To be confirmed]"
+        req01 = v("REQ-01")
+        req02 = v("REQ-02")
+        req03 = v("REQ-03")
         req04 = v("REQ-04")
-        preferred = extract_after(req04, "Preferred solution", ["Company A recommends", "\n\n"])
-
-        req08 = v("REQ-08")
-        stakeholders = extract_after(req08, "Affected stakeholders", ["Required approvals", "\n\n"])
-
-        req09 = v("REQ-09")
-        phases = parse_phases(req09)
-
+        req05 = v("REQ-05")
         req07 = v("REQ-07")
-        funding = extract_after(req07, "Funding source", ["The Finance Manager", "\n\n"])
-        total_cost = extract_after(req07, "Total", ["\n"]) or ""
+        req08 = v("REQ-08")
+        req09 = v("REQ-09")
+        req10 = v("REQ-10")
 
-        monitoring = extract_after(req10, "Testing and evaluation methods", ["The project will be considered", "\n\n"])
-        if not monitoring:
-            monitoring = req10[:400] + ("…" if len(req10) > 400 else "")
-
-        def _pct(base, tgt):
-            """Improvement % from baseline -> target. Handles %, RM, hours, incidents, plain ints."""
-            def _num(s):
-                s = str(s or "").strip()
-                s = s.replace(",", "").replace("RM", "").replace("%", "").strip()
-                try:
-                    return float(s.split()[0]) if s else None
-                except (ValueError, IndexError):
-                    return None
-            b, t = _num(base), _num(tgt)
-            if b is None or t is None or b == 0:
-                return "[To be confirmed]" if t is None or b is None else "+100pp (new)"
-            return f"{(t - b) / b * 100:+.0f}%"
+        issues = _split_lines(req01, 6)
+        objectives = _split_lines(req02, 4)
+        phases = _split_lines(req09, 7)
+        kpi_lines = _split_lines(req10, 5)
+        risk_lines = _split_lines(req05, 3)
 
         out = [
-            "# KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT",
+            "# KEY FOCUS ACTIVITIES 2.0 — PROJECT REPORT",
             "",
             BANNER,
             "",
-            "**SARAWAK CIVIL SERVICE | STIU / UTP REPORTING**",
+            "**SARAWAK CIVIL SERVICE | YAYASAN SARAWAK | KFA 2.0 (SCAMPERIA / BPR)**",
             "",
             f"**Project Title:** {title}",
             "",
             "---",
             "",
-            "## 1. PROJECT PROFILE",
+            "## 1. Project Charter",
             "",
-            f"- **Ministry / Department / Agency:** {ministry}",
-            f"- **Project Title:** {title}",
-            f"- **KFA Category:** {kfa_cat}",
-            "- **PCDS 2030 Alignment:** [To be confirmed]",
-            f"- **Project Lead & UTP Team:** {project_lead}",
-            f"- **Implementation Period:** {impl_period}",
+            "| Role | Name | Position & Grade |",
+            "| :--- | :--- | :--- |",
+            f"| Champion | [To be confirmed] | {department or '[To be confirmed]'} |",
+            "| Project Coordinator | [To be confirmed] | [To be confirmed] |",
+            f"| Team Leader | {project_lead} | [To be confirmed] |",
+            f"| Team Members | {req08[:120] if req08 else '[To be confirmed]'} | [To be confirmed] |",
             "",
-            "## 2. PROBLEM STATEMENT & BASELINE DATA",
+            "## 2. Background & Problem Statement",
             "",
-            f"- **Current Bottleneck:** {v('REQ-01')}",
-            f"- **Stakeholders Affected:** {stakeholders or v('REQ-08')}",
-            "- **Baseline Metrics (Before):**",
+            "### 2.1 Background",
+            "",
+            req01 if req01 else "[To be confirmed]",
+            "",
+            "### 2.2 Problem Statement",
+            "",
+            "| No. | Issues | Cause and/or Impact | Evidence / Observation |",
+            "| :--- | :--- | :--- | :--- |",
         ]
-        if baseline_rows:
-            for name, base, _tgt in baseline_rows:
-                out.append(f"  - {name}: {base}")
+        if issues:
+            for idx, iss in enumerate(issues, 1):
+                out.append(f"| {idx} | {iss[:160]} | C - {iss[:80]} / I - {req05[:80]} | See Appendix I |")
         else:
-            out.append("  - Turnaround Time: [To be confirmed]")
-            out.append("  - Process Steps / Touchpoints: [To be confirmed]")
-            out.append("  - Compliance / Operational Cost: [To be confirmed]")
+            out.append("| 1 | [To be confirmed] | C - / I - | [To be confirmed] |")
 
         out += [
             "",
-            "## 3. PROJECT OBJECTIVES",
+            "## 3. Objectives & Scope",
             "",
-            v("REQ-02"),
+            "### 3.1 Objectives (S.M.A.R.T)",
             "",
-            "## 4. REGULATORY IMPACT ANALYSIS (RIA) SUMMARY",
+            "| S.M.A.R.T | OBJECTIVE |",
+            "| :--- | :--- |",
+            f"| Specific / Measurable / Achievable / Relevant / Time-bound | {req02 if req02 else '[To be confirmed]'} |",
             "",
-            "*(Complete if the project involves policy or regulatory changes under the 7 RIA Elements.)*",
+            "### 3.2 Scope",
             "",
-            f"- **Options Considered:** {req04}",
-            f"- **External Factors / Rules:** {v('REQ-05')}",
-            f"- **Stakeholder Consultation:** {stakeholders or '[To be confirmed]'}",
-            f"- **Recommended Option:** {preferred or '[To be confirmed]'}",
+            "| Area | Stakeholders |",
+            "| :--- | :--- |",
+            f"| Application and Registration | {req08[:160] if req08 else '[To be confirmed]'} |",
+            f"| Activation and Redemption | {req08[:160] if req08 else '[To be confirmed]'} |",
+            f"| Claims and Payment | {req08[:160] if req08 else '[To be confirmed]'} |",
             "",
-            "## 5. IMPLEMENTATION & INTER-AGENCY COLLABORATION",
+            "Exclusions: None.",
             "",
-            "| Phase | Key Activities | Lead / Collaborating Agencies | Timeline | Status |",
+            "## 4. Current Process Analysis",
+            "",
+            "### 4.1 As-Is Process Flow (Swimlane Diagram)",
+            "",
+            "[To be confirmed — insert As-Is swimlane diagram]",
+            "",
+            "### 4.2 Documentation Table",
+            "",
+            "| No | Activities | Actors | Cycle Time (MP) | Lead Time (MD) |",
             "| :--- | :--- | :--- | :--- | :--- |",
         ]
         if phases:
-            for idx, (when, what) in enumerate(phases, 1):
-                out.append(f"| Phase {idx}: {what[:60]} | {what} | {project_lead} | {when} | Planned |")
+            for idx, ph in enumerate(phases, 1):
+                out.append(f"| {idx} | {ph[:140]} | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
         else:
-            out.append("| Phase 1: Review | [To be confirmed] | [Agency] | [Month/Year] | [Status] |")
-            out.append("| Phase 2: Design | [To be confirmed] | [Agency] | [Month/Year] | [Status] |")
-            out.append("| Phase 3: Rollout | [To be confirmed] | [Agency] | [Month/Year] | [Status] |")
+            out.append("| 1 | [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
 
-        out.append("")
-        out.append(f"**Resources available / needed:** {v('REQ-03')}")
         out += [
             "",
-            "## 6. OUTCOMES & STRATEGIC IMPACT (BEFORE VS. AFTER)",
+            "### 4.3 Key Performance Metrics",
             "",
-            "**A. Quantitative Results**",
-            "",
-            "| Indicator | Before (Baseline) | After (Achievement) | Improvement (%) |",
+            "| Process Name | Performance Aspect | Measurement | Issues on Process |",
             "| :--- | :--- | :--- | :--- |",
         ]
-        if baseline_rows:
-            for name, base, tgt in baseline_rows:
-                out.append(f"| {name} | {base} | {tgt} | {_pct(base, tgt)} |")
+        if kpi_lines:
+            for kl in kpi_lines:
+                out.append(f"| Digital Inventory Management System | {kl[:140]} | [To be confirmed] | [To be confirmed] |")
         else:
-            out.append("| Turnaround Time | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
-            out.append("| Number of Steps | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
-            out.append("| Cost Savings | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
+            out.append("| [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
 
         out += [
             "",
-            "**B. Contribution to Sarawak Government Objectives**",
+            "## 5. Gap Analysis",
             "",
-            "- **Ease of Doing Business:** [To be confirmed]",
-            f"- **Economic Value:** {((total_cost + ' (' + funding + ')') if total_cost and funding else (total_cost or funding or v('REQ-07')))}",
-            "- **Social Well-Being:** [To be confirmed]",
-            "- **Community Participation:** [To be confirmed]",
+            "| Key Area | Current State | Desired State | Issues | Action Plan to Close Gap |",
+            "| :--- | :--- | :--- | :--- | :--- |",
+            f"| Outcome Achievement | {req01[:120] if req01 else '[To be confirmed]'} | {req10[:120] if req10 else '[To be confirmed]'} | [To be confirmed] | [To be confirmed] |",
+            "| Service Delivery | [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
+            "| Resource Utilisation | [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
+            "| Stakeholder Engagement | [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
+            "| Risk Management | [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
             "",
-            "## 7. SUSTAINABILITY & NEXT STEPS",
+            "## 6. Proposed Re-Engineering Solutions",
             "",
-            f"- **Monitoring Mechanism:** {monitoring}",
-            "- **Replication Potential:** [To be confirmed]",
+            "### 6.1 To-Be Process Flow (After)",
+            "",
+            "[To be confirmed — insert To-Be swimlane diagram]",
+            "",
+            "### 6.2 Process Optimization Strategies (SCAMPERIA)",
+            "",
+            "| SCAMPERIA | Description |",
+            "| :--- | :--- |",
+            f"| S — Substitute | {req04[:200] if req04 else '[To be confirmed]'} |",
+            "| C — Combine | [To be confirmed] |",
+            "| A — Adapt | [To be confirmed] |",
+            "| M — Modify | [To be confirmed] |",
+            "| E — Eliminate | [To be confirmed] |",
+            "| I — Integrate | [To be confirmed] |",
+            "| A — Automation | [To be confirmed] |",
+            "",
+            "## 7. Impact Assessment",
+            "",
+            "### 7.1 Expected Benefits",
+            "",
+            "| Before BPR | After BPR | Current Cycle Time | Current Lead Time | Expected Cycle Time | Expected Lead Time | Reduction Lead (Days) |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            f"| {req01[:80] if req01 else '[To be confirmed]'} | {req10[:80] if req10 else '[To be confirmed]'} | [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
+            "",
+            f"**Cost savings / financial requirement:** {req07 if req07 else '[To be confirmed]'}",
+            "",
+            "Compliance improvement: The BPR follows existing compliance requirements.",
+            "",
+            "### 7.2 Risk Assessment & Mitigation Strategies",
+            "",
+            "| No | Risk Assessment | Proposed Mitigation Strategies |",
+            "| :--- | :--- | :--- |",
+        ]
+        if risk_lines:
+            for idx, rl in enumerate(risk_lines, 1):
+                out.append(f"| {idx} | {rl[:160]} | [To be confirmed] |")
+        else:
+            out.append("| 1 | [To be confirmed] | [To be confirmed] |")
+
+        out += [
+            "",
+            "## 8. Implementation Plan",
+            "",
+            "### 8.1 Phases of Proposed Implementation",
+            "",
+            "| Phase | Activity | Timeline |",
+            "| :--- | :--- | :--- |",
+        ]
+        if phases:
+            for idx, ph in enumerate(phases, 1):
+                out.append(f"| {idx} | {ph[:160]} | Month {idx} |")
+        else:
+            out.append("| 1 | [To be confirmed] | [To be confirmed] |")
+
+        out += [
+            "",
+            "### 8.2 Resource Requirements",
+            "",
+            "| Manpower | Financial | Skill Required |",
+            "| :--- | :--- | :--- |",
+            f"| {req03[:120] if req03 else '[To be confirmed]'} | {req07[:120] if req07 else '[To be confirmed]'} | [To be confirmed] |",
+            "",
+            "### 8.3 Training & Change Management (CM)",
+            "",
+            "| Training Module | Target Group | Description | Mode |",
+            "| :--- | :--- | :--- | :--- |",
+            "| [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] |",
+            "",
+            "## 9. Monitoring & Evaluation Plan",
+            "",
+            "### 9.1 Key Performance Indicators (KPIs)",
+            "",
+            "| Process Name | Performance Aspect | As-is | Target |",
+            "| :--- | :--- | :--- | :--- |",
+        ]
+        if kpi_lines:
+            for kl in kpi_lines:
+                out.append(f"| Digital Inventory Management System | {kl[:140]} | [To be confirmed] | [To be confirmed] |")
+        else:
+            out.append("| [To be confirmed] | [To be confirmed] | [To be confirmed] | [To be confirmed] |")
+
+        out += [
+            "",
+            "### 9.2 Continuous Monitoring Strategy",
+            "",
+            f"- **Monitoring Tools & Mechanisms:** {req10[:400] if req10 else '[To be confirmed]'}",
+            "- **Review and Evaluation Frequency:** Monthly",
+            "",
+            "## 10. Conclusion & Recommendations",
+            "",
+            f"**Recommended Option:** {preferred}",
+            "",
+            f"**Implementation Period:** {impl_period}",
+            "",
+            "## 11. Appendices",
+            "",
+            "- **Appendix I:** Problem Statement evidence / observations",
+            "- **Appendix II:** Proposed Re-Engineering (SCAMPERIA) process swimlanes",
+            "- **Appendix III:** Risk mitigation and implementation status",
             "",
             "---",
             "",
-            "> **SIMULATED — NOT A REAL AI ASSESSMENT.** This draft follows the 7-section STIU/UTP KFA 2.0 Project Report template. All [To be confirmed] items require human input.",
+            "> **SIMULATED — NOT A REAL AI ASSESSMENT.** This draft follows the 11-section KFA 2.0 (SCAMPERIA / BPR) Project Report template. All [To be confirmed] items require human input.",
         ]
 
         if category_context and category_context.strip():
             out += ["", "---", "", "## Category Reference Material", "", category_context]
 
         if verification and verification.strip():
-            out += [
-                "",
-                "---",
-                "",
-                "## VERIFICATION SUMMARY",
-                "",
-                verification.strip(),
-            ]
+            out += ["", "---", "", "## VERIFICATION SUMMARY", "", verification.strip()]
 
         return "\n".join(out)
 

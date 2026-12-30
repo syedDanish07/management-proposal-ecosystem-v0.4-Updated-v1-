@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ report_title }}</h1>
+<p class="muted">Proposal {{ p.id }} — {{ p.title }}</p>
+<div class="card">
+  {% for kind, val in blocks %}
+    {% if kind == "h1" %}<h1>{{ val }}</h1>
+    {% elif kind == "h2" %}<h2>{{ val }}</h2>
+    {% elif kind == "h3" %}<h3>{{ val }}</h3>
+    {% elif kind == "li" %}<li>{{ val }}</li>
+    {% else %}<p>{{ val }}</p>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endblock %}
