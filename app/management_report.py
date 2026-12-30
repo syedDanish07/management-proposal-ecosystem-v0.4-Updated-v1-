@@ -174,10 +174,20 @@ def build_proposal_content(conn, pid: str) -> dict[str, Any]:
     answers = _answers(conn, pid)
     evidence = _evidence(conn, pid)
 
+    draft_content = draft["content"] if draft else ""
+    if p.get("status") == "Approved":
+        from app.services.documents import _collect, verification_summary
+        draft_content = (
+            draft_content.rstrip()
+            + "\n\n---\n\n## Verification Summary\n\n"
+            + verification_summary(_collect(conn, pid))
+            + "\n"
+        )
+
     return {
         "proposal": p,
         "draft_version": draft["version"] if draft else 0,
-        "draft_content": draft["content"] if draft else "",
+        "draft_content": draft_content,
         "answers": answers,
         "evidence": evidence,
     }
