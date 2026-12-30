@@ -2,13 +2,6 @@
 {% block content %}
 <h1>Proposal {{ p.id }}</h1>
 
-{% if summary %}
-<div class="card" style="border-color:#86efac;background:#f0fdf4">
-  <h2>Verification summary</h2>
-  <p>{{ summary }}</p>
-</div>
-{% endif %}
-
 <div class="card">
   <p><strong>Title:</strong> {{ p.title }}</p>
   <p><strong>Department:</strong> {{ p.department }}</p>
@@ -22,6 +15,17 @@
 </div>
 
 <div class="card">
+  <h3>Management Report — KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT + VERIFICATION SUMMARY</h3>
+  <p class="muted">The KFA 2.0 Draft with Verification Summary.</p>
+  <p>
+    <a class="action-link" href="/proposals/{{ p.id }}/management-report">View Page</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/management-report.pdf">Download PDF</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/management-report.docx">Download DOCX</a> ·
+    <a class="action-link" href="/proposals/{{ p.id }}/management-report.md">Download MD</a>
+  </p>
+</div>
+
+<div class="card">
   <h3>Proposal Content</h3>
   <p class="muted">The 10 REQ answers and evidence submitted by the employee.</p>
   <p>
@@ -29,17 +33,6 @@
     <a class="action-link" href="/proposals/{{ p.id }}/proposal-content.pdf">Download PDF</a> ·
     <a class="action-link" href="/proposals/{{ p.id }}/proposal-content.docx">Download DOCX</a> ·
     <a class="action-link" href="/proposals/{{ p.id }}/proposal-content.md">Download MD</a>
-  </p>
-</div>
-
-<div class="card">
-  <h3>Management Report — KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT</h3>
-  <p class="muted">The KFA 2.0 Draft only.</p>
-  <p>
-    <a class="action-link" href="/proposals/{{ p.id }}/management-report">View Page</a> ·
-    <a class="action-link" href="/proposals/{{ p.id }}/management-report.pdf">Download PDF</a> ·
-    <a class="action-link" href="/proposals/{{ p.id }}/management-report.docx">Download DOCX</a> ·
-    <a class="action-link" href="/proposals/{{ p.id }}/management-report.md">Download MD</a>
   </p>
 </div>
 
