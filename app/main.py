@@ -1943,6 +1943,25 @@ def _report_blocks(conn, proposal_id, report_type):
     return None
 
 
+
+@app.get("/proposals/{proposal_id}/template-with-answers.docx")
+def template_with_answers_docx(proposal_id: str, request: Request):
+    conn = get_db(); user = get_current_user(request, conn)
+    p, ok = _can_view_proposal(conn, user, proposal_id)
+    if not p: conn.close(); raise HTTPException(404, "Proposal not found")
+    if not ok: conn.close(); raise HTTPException(403, "Forbidden")
+    from app.services.documents import _collect
+    from app.services.kfa_v2_fill import fill_kfa_v2_docx
+    from fastapi.responses import Response
+    data = _collect(conn, proposal_id)
+    conn.close()
+    if not data:
+        raise HTTPException(404, "Proposal data not found")
+    pdf_bytes = fill_kfa_v2_docx(data, "app/templates_docs/kfa_v2_template.docx")
+    return Response(content=pdf_bytes, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f'attachment; filename="KFA_V2_{proposal_id}.docx"'})
+
+
 # ── HTML pages ──────────────────────────────────────────────
 @app.get("/proposals/{proposal_id}/management-report")
 def management_report_page(proposal_id: str, request: Request):
