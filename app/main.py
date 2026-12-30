@@ -1925,7 +1925,7 @@ def _report_blocks(conn, proposal_id, report_type):
     if report_type == "template-with-answers":
         # KFA template + filled answers merged
         tpl_row = conn.execute(
-            "SELECT content FROM template_files WHERE template_key='primary_7section_en' AND is_active=1 ORDER BY id DESC LIMIT 1"
+            "SELECT content FROM template_files WHERE template_key='primary_kfa_v2_en' AND is_active=1 ORDER BY id DESC LIMIT 1"
         ).fetchone()
         tpl_text = tpl_row["content"] if tpl_row else ""
         blocks = [

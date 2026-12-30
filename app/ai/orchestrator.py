@@ -48,7 +48,7 @@ def _quality_findings(conn, proposal_id, answers):
     return findings
 
 
-DEFAULT_TEMPLATE_KEY = "primary_7section_en"
+DEFAULT_TEMPLATE_KEY = "primary_kfa_v2_en"
 
 
 def _load_category_context(conn, category_id) -> str:
