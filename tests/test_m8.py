@@ -17,27 +17,29 @@ from app.ai.orchestrator import _load_active_template, DEFAULT_TEMPLATE_KEY  # n
 
 
 PRIMARY_7SECTION_MD = (
-    "# KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT\n"
+    "# KEY FOCUS ACTIVITIES 2.0 — PROJECT REPORT\n"
     "\n"
-    "## 1. PROJECT PROFILE\n"
-    "- Ministry / Department / Agency\n"
-    "- Project Title\n"
-    "- KFA Category\n"
-    "- PCDS 2030 Alignment\n"
+    "## 1. Project Charter\n"
     "\n"
-    "## 2. PROBLEM STATEMENT & BASELINE DATA\n"
-    "- Current Bottleneck\n"
-    "- Stakeholders Affected\n"
+    "## 2. Background & Problem Statement\n"
     "\n"
-    "## 3. PROJECT OBJECTIVES\n"
+    "## 3. Objectives & Scope\n"
     "\n"
-    "## 4. REGULATORY IMPACT ANALYSIS (RIA) SUMMARY\n"
+    "## 4. Current Process Analysis\n"
     "\n"
-    "## 5. IMPLEMENTATION & INTER-AGENCY COLLABORATION\n"
+    "## 5. Gap Analysis\n"
     "\n"
-    "## 6. OUTCOMES & STRATEGIC IMPACT (BEFORE VS. AFTER)\n"
+    "## 6. Proposed Re-Engineering Solutions\n"
     "\n"
-    "## 7. SUSTAINABILITY & NEXT STEPS\n"
+    "## 7. Impact Assessment\n"
+    "\n"
+    "## 8. Implementation Plan\n"
+    "\n"
+    "## 9. Monitoring & Evaluation Plan\n"
+    "\n"
+    "## 10. Conclusion & Recommendations\n"
+    "\n"
+    "## 11. Appendices\n"
 )
 
 
@@ -64,7 +66,7 @@ def test_no_template_falls_back_to_old_osit_draft():
         provider = SimulatedProvider()
         draft = provider.generate_draft({"title": "Test", "REQ-01": "p", "REQ-02": "o"}, "skill text", "")
         assert "OSIT Pillar 1" in draft
-        assert "PROJECT PROFILE" not in draft
+        assert "Ministry / Department / Agency" not in draft
 
 
 def test_template_uploaded_and_used_in_draft():
@@ -79,7 +81,7 @@ def test_template_uploaded_and_used_in_draft():
         conn = get_db()
         template_text = _load_active_template(conn)
         conn.close()
-        assert "PROJECT PROFILE" in template_text
+        assert "Project Charter" in template_text
         from app.ai.providers.simulated import SimulatedProvider
         provider = SimulatedProvider()
         draft = provider.generate_draft(
@@ -88,9 +90,9 @@ def test_template_uploaded_and_used_in_draft():
             template_text,
         )
         assert "KEY FOCUS ACTIVITIES" in draft
-        assert "PROJECT PROFILE" in draft
-        assert "REGULATORY IMPACT ANALYSIS" in draft
-        assert "OUTCOMES & STRATEGIC IMPACT" in draft
+        assert "Project Charter" in draft
+        assert "Background & Problem Statement" in draft
+        assert "Impact Assessment" in draft
         assert "bottleneck X" in draft
         assert "SIMULATED" in draft
 
@@ -132,5 +134,5 @@ def test_pipeline_uses_template_when_active():
         ).fetchone()
         conn.close()
         assert draft_row
-        assert "PROJECT PROFILE" in draft_row["content"]
+        assert "Project Charter" in draft_row["content"]
         assert "KEY FOCUS ACTIVITIES" in draft_row["content"]
