@@ -195,7 +195,7 @@ def to_docx(data) -> bytes:
     return buf.getvalue()
 
 def _first_sentence(text: str, limit: int = 160) -> str:
-    t = (text or "").strip().replace("\n", " ")
+    t = (text or "").strip().replace("\r", " ").replace("\n", " ").replace("\t", " ")
     if not t:
         return ""
     for sep in (". ", "? ", "! "):

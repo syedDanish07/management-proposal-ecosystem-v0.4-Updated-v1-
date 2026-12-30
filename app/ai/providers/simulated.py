@@ -67,7 +67,11 @@ class SimulatedProvider(AIProvider):
         category_name = inputs.get("category_name") or ""
 
         def v(code):
-            return inputs.get(code) or "[To be confirmed]"
+            raw = inputs.get(code) or "[To be confirmed]"
+            if isinstance(raw, str):
+                raw = re.sub(r"^unistr\('(.*)'\)$", r"\1", raw, flags=re.DOTALL)
+                raw = raw.replace("\\u000d", "").replace("\\u000a", "\n").replace("\\u0009", " | ")
+            return raw
 
         def _split_lines(text, limit=6):
             import re
