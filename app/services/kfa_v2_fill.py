@@ -1,5 +1,6 @@
 """KFA V2 template DOCX filler + mapping."""
 from __future__ import annotations
+import re
 from io import BytesIO
 from docx import Document
 
@@ -10,7 +11,7 @@ def _set_cell(cell, text: str):
 
 def fill_kfa_v2_docx(data: dict, template_path: str) -> bytes:
     doc = Document(template_path)
-    p = data.get("proposal") or {}
+    p = data.get("p") or {}
     answers = data.get("answers") or {}
     draft = data.get("draft") or {}
     title = p.get("title") or ""
