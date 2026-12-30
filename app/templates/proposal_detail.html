@@ -14,6 +14,46 @@
   </p>
 </div>
 
+
+{% if user and user.role in ('director', 'itsm') %}
+<div class="card">
+  <h3>Per-REQ Review</h3>
+  {% if req_error == 'comment_required' %}
+    <div class="flash flash--error">A comment is required when not approving a REQ.</div>
+  {% endif %}
+  {% if req_reviewed %}
+    <div class="flash">REQ {{ req_reviewed }} review saved.</div>
+  {% endif %}
+  {% for r in req_rows %}
+    {% set rr = req_reviews.get(r.code) %}
+    {% set ans = answers.get(r.code) or '(no answer)' %}
+    <div id="{{ r.code }}" style="border-top:1px solid #e5e7eb;padding:12px 0">
+      <p><strong>{{ r.code }}</strong> — {{ r.question }}</p>
+      <p class="muted" style="white-space:pre-wrap">{{ ans }}</p>
+      {% if rr %}
+        {% if rr.decision == 'approved' %}
+          <span class="pill pill--approved">✓ Approved</span>
+        {% else %}
+          <span class="pill pill--rejected">✗ Not approved</span>
+        {% endif %}
+        <span class="muted">by {{ rr.reviewer_name }} · {{ rr.updated_at }}</span>
+        {% if rr.comment %}<p class="muted" style="margin-top:4px">Comment: {{ rr.comment }}</p>{% endif %}
+      {% endif %}
+      <form method="post" action="/proposals/{{ p.id }}/req/{{ r.code }}/review" style="margin-top:8px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-secondary" name="decision" value="approved" type="submit">✓ Approve</button>
+        <button class="btn btn-danger" name="decision" value="not_approved" type="button"
+                onclick="document.getElementById('cmt-{{ r.code }}').style.display='block'">✗ Not approve</button>
+        <div id="cmt-{{ r.code }}" style="display:none;margin-top:6px">
+          <textarea name="comment" rows="2" placeholder="Required comment explaining why not approved" style="width:100%"></textarea>
+          <button class="btn btn-danger" name="decision" value="not_approved" type="submit" style="margin-top:4px">Submit not-approve</button>
+        </div>
+      </form>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 <div class="card">
   <h3>Management Report — KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT + VERIFICATION SUMMARY</h3>
   <p class="muted">The KFA 2.0 Draft with Verification Summary.</p>

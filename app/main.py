@@ -258,8 +258,26 @@ def proposal_detail(proposal_id: str, request: Request):
     if p["status"] == "Approved":
         from app.services.documents import _collect, verification_summary
         summary = verification_summary(_collect(conn, proposal_id))
+    req_reviews = {}
+    req_rows = []
+    answers = {}
+    if user["role"] in ("director", "itsm"):
+        req_reviews = {r["req_code"]: dict(r) for r in conn.execute(
+            "SELECT rr.*, u.display_name AS reviewer_name FROM req_reviews rr "
+            "JOIN users u ON u.id=rr.reviewer_id WHERE rr.proposal_id=?", (proposal_id,)
+        ).fetchall()}
+        req_rows = [dict(r) for r in conn.execute(
+            "SELECT code, question FROM requirement_definitions ORDER BY code"
+        ).fetchall()]
+        answers = {r["req_code"]: r["answer"] for r in conn.execute(
+            "SELECT req_code, answer FROM proposal_answers WHERE proposal_id=?", (proposal_id,)
+        ).fetchall()}
     conn.close()
-    return render(request, "proposal_detail.html", f"Proposal {proposal_id}", user=user, p=p, reviews=reviews, summary=summary)
+    req_error = request.query_params.get("req_error", "")
+    req_reviewed = request.query_params.get("req_reviewed", "")
+    return render(request, "proposal_detail.html", f"Proposal {proposal_id}", user=user, p=p, reviews=reviews, summary=summary,
+                  req_reviews=req_reviews, req_rows=req_rows, answers=answers,
+                  req_error=req_error, req_reviewed=req_reviewed)
 
 
 @app.get("/supervisor")
@@ -810,6 +828,30 @@ def _load_form(conn, proposal_id):
     return rows
 
 
+
+@app.post("/proposals/{proposal_id}/req/{req_code}/review")
+def req_review(proposal_id: str, request: Request, req_code: str,
+               decision: str = Form(...), comment: str = Form(""), csrf_token: str = Form(...)):
+    check_csrf(request, csrf_token)
+    conn = get_db(); user = get_current_user(request, conn)
+    require_role(user, ["director", "itsm"])
+    if decision not in ("approved", "not_approved"):
+        conn.close(); raise HTTPException(status_code=400, detail="Invalid decision")
+    if decision == "not_approved" and not comment.strip():
+        conn.close()
+        return RedirectResponse(f"/proposals/{proposal_id}?req_error=comment_required#{req_code}", status_code=303)
+    conn.execute(
+        "INSERT INTO req_reviews (proposal_id, req_code, reviewer_id, decision, comment, updated_at) "
+        "VALUES (?,?,?,?,?,?) "
+        "ON CONFLICT(proposal_id, req_code) DO UPDATE SET reviewer_id=excluded.reviewer_id, "
+        "decision=excluded.decision, comment=excluded.comment, updated_at=excluded.updated_at",
+        (proposal_id, req_code, user["id"], decision, comment.strip(), utcnow()),
+    )
+    audit(conn, user["id"], "REQ_REVIEW", "proposal", proposal_id, f"{req_code}:{decision}")
+    conn.commit(); conn.close()
+    return RedirectResponse(f"/proposals/{proposal_id}?req_reviewed={req_code}#{req_code}", status_code=303)
+
+
 @app.get("/proposals/{proposal_id}/edit")
 def edit_proposal(proposal_id: str, request: Request):
     conn = get_db()
@@ -822,8 +864,12 @@ def edit_proposal(proposal_id: str, request: Request):
         conn.close(); raise HTTPException(status_code=403, detail="Forbidden: not your proposal")
     rows = _load_form(conn, proposal_id)
     categories = [dict(r) for r in conn.execute("SELECT id, name FROM categories WHERE is_active=1 ORDER BY name").fetchall()]
+    req_reviews = {r["req_code"]: dict(r) for r in conn.execute(
+        "SELECT rr.*, u.display_name AS reviewer_name FROM req_reviews rr "
+        "JOIN users u ON u.id=rr.reviewer_id WHERE rr.proposal_id=?", (proposal_id,)
+    ).fetchall()}
     conn.close()
-    return render(request, "proposal_form.html", f"Edit {proposal_id}", user=user, p=dict(p), rows=rows, categories=categories)
+    return render(request, "proposal_form.html", f"Edit {proposal_id}", user=user, p=dict(p), rows=rows, categories=categories, req_reviews=req_reviews)
 
 
 @app.post("/proposals/{proposal_id}/edit")
@@ -851,6 +897,16 @@ async def save_proposal(proposal_id: str, request: Request):
     reqs = [r["code"] for r in conn.execute("SELECT code FROM requirement_definitions").fetchall()]
     for code in reqs:
         ans = str(form.get(f"ans_{code}", "")).strip()
+        old_row = conn.execute(
+            "SELECT answer FROM proposal_answers WHERE proposal_id=? AND req_code=?", (proposal_id, code)
+        ).fetchone()
+        old_ans = (old_row["answer"] if old_row else "") or ""
+        if old_ans != ans:
+            rr = conn.execute(
+                "SELECT decision FROM req_reviews WHERE proposal_id=? AND req_code=?", (proposal_id, code)
+            ).fetchone()
+            if rr and rr["decision"] == "not_approved":
+                conn.execute("DELETE FROM req_reviews WHERE proposal_id=? AND req_code=?", (proposal_id, code))
         conn.execute(
             "INSERT INTO proposal_answers (proposal_id, req_code, answer, updated_at) VALUES (?,?,?,?) "
             "ON CONFLICT(proposal_id, req_code) DO UPDATE SET answer=excluded.answer, updated_at=excluded.updated_at",

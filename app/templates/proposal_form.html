@@ -136,6 +136,10 @@
         </p>
       </div>
     </div>
+    {% set rr = req_reviews.get(r.code) if req_reviews is defined and req_reviews else None %}
+    {% if rr and rr.decision == 'not_approved' %}
+      <div class="flash flash--error" role="alert">⚠ Not approved by {{ rr.reviewer_name }}: {{ rr.comment }}</div>
+    {% endif %}
     <label>Your answer</label>
     <textarea name="ans_{{ r.code }}" form="editForm" rows="6" placeholder="Write your answer here…">{{ r.answer }}</textarea>
     {% if not r.evidence %}

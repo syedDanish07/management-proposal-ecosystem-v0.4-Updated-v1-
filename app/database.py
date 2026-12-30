@@ -330,10 +330,20 @@ def init_db():
         )
         conn.execute("INSERT INTO critical_verifications_new SELECT * FROM critical_verifications")
         conn.execute("DROP TABLE critical_verifications")
-        conn.commit()
         conn.execute("ALTER TABLE critical_verifications_new RENAME TO critical_verifications")
         conn.commit()
         conn.execute("PRAGMA foreign_keys=ON")
+
+    conn.execute("""CREATE TABLE IF NOT EXISTS req_reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,
+        req_code TEXT NOT NULL,
+        reviewer_id INTEGER NOT NULL REFERENCES users(id),
+        decision TEXT NOT NULL CHECK(decision IN ('approved','not_approved')),
+        comment TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL,
+        UNIQUE(proposal_id, req_code)
+    )""")
 
     # --- Phase: users.role — drop admin, ensure director + itsm present (rebuild users table) ---
     role_sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
