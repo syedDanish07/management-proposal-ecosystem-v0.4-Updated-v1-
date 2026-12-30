@@ -2,7 +2,7 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>ITDSM System Console</h1>
+    <h1>ITSM System Console</h1>
     <p class="muted">Technical monitor: users, health, CV queue, audit, and config</p>
   </div>
   <div style="display:flex; gap:8px">
@@ -31,7 +31,7 @@
 {% endif %}
 
 {% if request.query_params.get('error') == 'last_itdsm' %}
-<div class="flash flash--error">Cannot deactivate the last active ITDSM account.</div>
+<div class="flash flash--error">Cannot deactivate the last active ITSM account.</div>
 {% endif %}
 
 <div class="grid-2">
