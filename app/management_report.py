@@ -175,7 +175,7 @@ def build_proposal_content(conn, pid: str) -> dict[str, Any]:
     evidence = _evidence(conn, pid)
 
     draft_content = draft["content"] if draft else ""
-    if p.get("status") == "Approved":
+    if p.get("status") == "Approved" and "## VERIFICATION SUMMARY" not in draft_content:
         from app.services.documents import _collect, verification_summary
         draft_content = (
             draft_content.rstrip()
