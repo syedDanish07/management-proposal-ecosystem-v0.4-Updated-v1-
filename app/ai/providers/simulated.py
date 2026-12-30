@@ -1,5 +1,9 @@
 import re
 from app.ai.missing_fields import extract_after, parse_baseline_rows, parse_phases
+from app.services.kfa_v2_fill import (
+    parse_team, parse_scope, parse_smart, parse_as_is, parse_gap,
+    parse_scamperia, parse_risks, parse_training, parse_kpis, parse_monitoring,
+)
 """SIMULATED AI provider — NOT a real AI assessment.
 
 Produces clearly labelled simulated outputs so the pipeline can be exercised
@@ -73,6 +77,11 @@ class SimulatedProvider(AIProvider):
                 raw = raw.replace("\\u000d", "").replace("\\u000a", "\n").replace("\\u0009", " | ")
             return raw
 
+        def nv(new_code, old_code):
+            n = inputs.get(new_code) or ""
+            o = inputs.get(old_code) or ""
+            return (n or o or "[To be confirmed]").strip()
+
         def _split_lines(text, limit=6):
             import re
             if not text:
@@ -125,8 +134,8 @@ class SimulatedProvider(AIProvider):
             "| :--- | :--- | :--- |",
             f"| Champion | [To be confirmed] | {department or '[To be confirmed]'} |",
             "| Project Coordinator | [To be confirmed] | [To be confirmed] |",
-            f"| Team Leader | {project_lead} | [To be confirmed] |",
-            f"| Team Members | {req08[:120] if req08 else '[To be confirmed]'} | [To be confirmed] |",
+            f"| Team Leader | {(parse_team(nv('REQ-11','REQ-06')).get('Team Leader') or project_lead)} | [To be confirmed] |",
+            f"| Team Members | {(parse_team(nv('REQ-11','REQ-08')).get('Team Members') or (req08[:120] if req08 else '[To be confirmed]'))} | [To be confirmed] |",
             "",
             "## 2. Background & Problem Statement",
             "",
@@ -153,15 +162,19 @@ class SimulatedProvider(AIProvider):
             "",
             "| S.M.A.R.T | OBJECTIVE |",
             "| :--- | :--- |",
-            f"| Specific / Measurable / Achievable / Relevant / Time-bound | {req02 if req02 else '[To be confirmed]'} |",
+            f"| Specific | {(parse_smart(nv('REQ-13','REQ-02')).get('Specific') or req02 or '[To be confirmed]')} |",
+            f"| Measurable | {(parse_smart(nv('REQ-13','REQ-02')).get('Measurable') or '[To be confirmed]')} |",
+            f"| Achievable | {(parse_smart(nv('REQ-13','REQ-02')).get('Achievable') or '[To be confirmed]')} |",
+            f"| Relevant | {(parse_smart(nv('REQ-13','REQ-02')).get('Relevant') or '[To be confirmed]')} |",
+            f"| Time-bound | {(parse_smart(nv('REQ-13','REQ-02')).get('Time-bound') or '[To be confirmed]')} |",
             "",
             "### 3.2 Scope",
             "",
             "| Area | Stakeholders |",
             "| :--- | :--- |",
-            f"| Application and Registration | {req08[:160] if req08 else '[To be confirmed]'} |",
-            f"| Activation and Redemption | {req08[:160] if req08 else '[To be confirmed]'} |",
-            f"| Claims and Payment | {req08[:160] if req08 else '[To be confirmed]'} |",
+            f"| {(parse_scope(nv('REQ-12','REQ-08'))[0][0] if len(parse_scope(nv('REQ-12','REQ-08'))) > 0 else 'Application and Registration')} | {(parse_scope(nv('REQ-12','REQ-08'))[0][1] if len(parse_scope(nv('REQ-12','REQ-08'))) > 0 else (req08[:160] if req08 else '[To be confirmed]'))} |",
+            f"| {(parse_scope(nv('REQ-12','REQ-08'))[1][0] if len(parse_scope(nv('REQ-12','REQ-08'))) > 1 else 'Activation and Redemption')} | {(parse_scope(nv('REQ-12','REQ-08'))[1][1] if len(parse_scope(nv('REQ-12','REQ-08'))) > 1 else (req08[:160] if req08 else '[To be confirmed]'))} |",
+            f"| {(parse_scope(nv('REQ-12','REQ-08'))[2][0] if len(parse_scope(nv('REQ-12','REQ-08'))) > 2 else 'Claims and Payment')} | {(parse_scope(nv('REQ-12','REQ-08'))[2][1] if len(parse_scope(nv('REQ-12','REQ-08'))) > 2 else (req08[:160] if req08 else '[To be confirmed]'))} |",
             "",
             "Exclusions: None.",
             "",
