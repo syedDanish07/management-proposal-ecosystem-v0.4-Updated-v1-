@@ -14,7 +14,7 @@ class SimulatedProvider(AIProvider):
     provider_id = "simulated"
     is_simulated = True
 
-    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "", kb_context: str = "") -> str:
+    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "", kb_context: str = "", verification: str = "") -> str:
         if template_text and ("PROJECT PROFILE" in template_text.upper() or "PROBLEM STATEMENT" in template_text.upper()):
             return self._draft_from_primary_template(inputs, template_text, category_context)
         lines = [
@@ -212,6 +212,16 @@ class SimulatedProvider(AIProvider):
 
         if category_context and category_context.strip():
             out += ["", "---", "", "## Category Reference Material", "", category_context]
+
+        if verification and verification.strip():
+            out += [
+                "",
+                "---",
+                "",
+                "## VERIFICATION SUMMARY",
+                "",
+                verification.strip(),
+            ]
 
         return "\n".join(out)
 

@@ -41,7 +41,7 @@ class GeminiProvider(AIProvider):
     provider_id = "gemini"
     is_simulated = False
 
-    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "", kb_context: str = "") -> str:
+    def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "", kb_context: str = "", verification: str = "") -> str:
         if not _ENABLED:
             from app.ai.providers.simulated import SimulatedProvider
             return SimulatedProvider().generate_draft(inputs, skill_text, template_text, category_context, kb_context)
