@@ -15,7 +15,7 @@ class SimulatedProvider(AIProvider):
     is_simulated = True
 
     def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "", kb_context: str = "", verification: str = "") -> str:
-        if template_text and ("PROJECT PROFILE" in template_text.upper() or "PROBLEM STATEMENT" in template_text.upper()):
+        if template_text and any(k in template_text.upper() for k in ("PROJECT PROFILE", "PROBLEM STATEMENT", "KFA V2", "PROJECT CHARTER", "SCAMPERIA")):
             return self._draft_from_primary_template(inputs, template_text, category_context, verification=verification)
         lines = [
             "# MANAGEMENT PROPOSAL (DRAFT FOR HUMAN REVIEW)",
