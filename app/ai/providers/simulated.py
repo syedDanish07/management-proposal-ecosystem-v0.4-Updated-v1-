@@ -16,7 +16,7 @@ class SimulatedProvider(AIProvider):
 
     def generate_draft(self, inputs: dict, skill_text: str, template_text: str = "", category_context: str = "", kb_context: str = "", verification: str = "") -> str:
         if template_text and ("PROJECT PROFILE" in template_text.upper() or "PROBLEM STATEMENT" in template_text.upper()):
-            return self._draft_from_primary_template(inputs, template_text, category_context, verification)
+            return self._draft_from_primary_template(inputs, template_text, category_context, verification=verification)
         lines = [
             "# MANAGEMENT PROPOSAL (DRAFT FOR HUMAN REVIEW)",
             "",
@@ -59,7 +59,7 @@ class SimulatedProvider(AIProvider):
             lines.append(category_context)
         return "\n".join(lines)
 
-    def _draft_from_primary_template(self, inputs: dict, template_text: str, category_context: str = "") -> str:
+    def _draft_from_primary_template(self, inputs: dict, template_text: str, category_context: str = "", verification: str = "") -> str:
         """SIMULATED KFA 2.0 draft with real answer mapping."""
         title = inputs.get("title") or "Untitled"
         department = inputs.get("department") or ""
