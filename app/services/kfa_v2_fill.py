@@ -71,16 +71,17 @@ def parse_gap(text: str) -> dict:
     return out
 
 def parse_scamperia(text: str) -> dict:
-    """REQ-16 → {'S': text, 'C': text, ...}"""
-    keys = {"S": "", "C": "", "A": "", "M": "", "E": "", "I": "", "A2": ""}
-    letters = ["S", "C", "A", "M", "E", "I", "A"]
+    """REQ-16 → {'S': text, 'C': text, 'A': text, 'M': text, 'E': text, 'I': text, 'A2': text}"""
     order = ["S", "C", "A", "M", "E", "I", "A2"]
     out = {k: "" for k in order}
     for line in _lines(text):
-        up = line.upper()
-        for letter, key in zip(letters, order):
-            if up.startswith(letter) and (":" in line or "—" in line or "-" in line):
-                out[key] = line.split(":", 1)[1].strip() if ":" in line else line.lstrip(letter + " —-:").strip()
+        up = line.upper().strip()
+        sep = next((s for s in (":", "|", "—", "-") if s in line), None)
+        if not sep:
+            continue
+        for key in ("A2", "S", "C", "A", "M", "E", "I"):
+            if up.startswith(key):
+                out[key] = line.split(sep, 1)[1].strip()
                 break
     return out
 
