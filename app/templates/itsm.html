@@ -47,15 +47,16 @@
   <summary style="cursor:pointer"><strong>All active proposals</strong> <span class="muted" style="font-size:var(--fs-xs)">— {{ proposals|length }} total, read-only</span></summary>
   <div class="table-wrap" style="margin-top:12px">
     <table>
-      <tr><th>ID</th><th>Title</th><th>Owner</th><th>Department</th><th>Status</th><th>Created</th></tr>
+      <tr><th>ID</th><th>Title</th><th>Owner</th><th>Department</th><th>Status</th><th>Created</th><th></th></tr>
       {% for p in proposals %}
       <tr>
-        <td><code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code></td>
-        <td>{{ p.title }}</td>
+        <td><a href="/proposals/{{ p.id }}"><code style="font-family:var(--font-mono);font-size:11px">{{ p.id }}</code></a></td>
+        <td><a href="/proposals/{{ p.id }}">{{ p.title }}</a></td>
         <td>{{ p.owner_name }}</td>
         <td>{{ p.department }}</td>
         <td><span class="pill {{ p.status | status_pill_class }}">{{ p.status | status_label }}</span></td>
         <td class="muted">{{ p.created_at[:10] }}</td>
+        <td><a href="/proposals/{{ p.id }}#REQ-01" class="btn btn-secondary" style="padding:5px 10px;font-size:12.5px">Review REQs →</a></td>
       </tr>
       {% else %}
       <tr><td colspan="6" class="muted">No active proposals.</td></tr>
