@@ -334,6 +334,19 @@ def init_db():
         conn.commit()
         conn.execute("PRAGMA foreign_keys=ON")
 
+    conn.execute("""CREATE TABLE IF NOT EXISTS finding_verifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        finding_id INTEGER NOT NULL REFERENCES critique_findings(id) ON DELETE CASCADE,
+        proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,
+        verifier_id INTEGER NOT NULL REFERENCES users(id),
+        verifier_role TEXT NOT NULL CHECK(verifier_role IN ('supervisor','director','itsm')),
+        action TEXT NOT NULL CHECK(action IN ('accepted','rejected','amended')),
+        amended_text TEXT NOT NULL DEFAULT '',
+        comment TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        UNIQUE(finding_id)
+    )""")
+
     conn.execute("""CREATE TABLE IF NOT EXISTS req_reviews (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,

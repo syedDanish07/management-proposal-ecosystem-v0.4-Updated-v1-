@@ -38,6 +38,52 @@
 
 <div class="card">
   <div class="card-header">
+{% if accepted or amended or rejected or awaiting %}
+<div class="card" style="border-color:#93c5fd;background:#eff6ff">
+  <h3><i data-lucide="file-check" style="width:16px;height:16px;margin-right:6px"></i>Critique Verification — AI findings (human-verified)</h3>
+  <p class="muted">AI findings are not endorsed until verified by a human. Unverified findings are advisory only and must not be treated as verified.</p>
+
+  <h4>✓ Accepted findings ({{ accepted|length }})</h4>
+  {% for f in accepted %}
+    {% set fv = fvs[f.id] %}
+    <div style="padding:8px 0;border-top:1px solid #dbeafe">
+      <p><strong>{{ f.issue_id }}</strong> <span class="pill">{{ f.severity }}</span> — {{ f.finding }}</p>
+      {% if f.remediation %}<p class="muted"><strong>Remediation:</strong> {{ f.remediation }}</p>{% endif %}
+      <p class="muted">verified by {{ fv.verifier_name }} ({{ fv.verifier_role }}) · {{ fv.created_at }}
+        {% if fv.comment %} — {{ fv.comment }}{% endif %}</p>
+    </div>
+  {% else %}<p class="muted">(none)</p>{% endfor %}
+
+  <h4>✎ Amended findings ({{ amended|length }})</h4>
+  {% for f in amended %}
+    {% set fv = fvs[f.id] %}
+    <div style="padding:8px 0;border-top:1px solid #dbeafe">
+      <p><strong>{{ f.issue_id }}</strong> <span class="pill">{{ f.severity }}</span> — <strong>{{ fv.amended_text }}</strong></p>
+      <details><summary class="muted">Original AI finding</summary><p>{{ f.finding }}</p></details>
+      <p class="muted">amended by {{ fv.verifier_name }} ({{ fv.verifier_role }}) · {{ fv.created_at }}
+        {% if fv.comment %} — {{ fv.comment }}{% endif %}</p>
+    </div>
+  {% else %}<p class="muted">(none)</p>{% endfor %}
+
+  <h4>✗ Rejected findings ({{ rejected|length }})</h4>
+  {% for f in rejected %}
+    {% set fv = fvs[f.id] %}
+    <div style="padding:8px 0;border-top:1px solid #dbeafe">
+      <p><strong>{{ f.issue_id }}</strong> <span class="pill">{{ f.severity }}</span> — {{ f.finding }}</p>
+      <p class="muted">dismissed by {{ fv.verifier_name }} ({{ fv.verifier_role }}) · {{ fv.created_at }}
+        {% if fv.comment %} — {{ fv.comment }}{% endif %}</p>
+    </div>
+  {% else %}<p class="muted">(none)</p>{% endfor %}
+
+  <h4>⏳ Awaiting verification ({{ awaiting|length }}) — <span class="muted">NOT VERIFIED</span></h4>
+  {% for f in awaiting %}
+    <div style="padding:8px 0;border-top:1px solid #dbeafe">
+      <p><strong>{{ f.issue_id }}</strong> <span class="pill">{{ f.severity }}</span> — {{ f.finding }} <span class="pill pill--rejected">NOT VERIFIED</span></p>
+    </div>
+  {% else %}<p class="muted">(none)</p>{% endfor %}
+</div>
+{% endif %}
+
     <h3><i data-lucide="shield-check" style="width:16px;height:16px;margin-right:6px"></i>Critical Verification Records</h3>
   </div>
   {% if cv_records %}

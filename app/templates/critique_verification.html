@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Critique Verification — {{ p.id }}</h1>
+<p class="muted">Proposal: <strong>{{ p.title }}</strong> · Status: {{ p.status | status_label }}</p>
+<div class="callout">
+  <div><strong>Proposed governance workflow — for review; not confirmed organisational policy.</strong>
+  AI findings are the AI critique. Verification status reflects human review — unverified findings are not endorsed.</div>
+</div>
+
+{% if error == 'comment_required' %}<div class="flash flash--error">A comment is required when rejecting a finding.</div>{% endif %}
+{% if error == 'amended_required' %}<div class="flash flash--error">Amended text is required when amending a finding.</div>{% endif %}
+{% if reviewed %}<div class="flash">Finding {{ reviewed }} verification saved.</div>{% endif %}
+
+{% if findings %}
+  {% for f in findings %}
+  {% set fv = fvs.get(f.id) %}
+  <div class="card" id="finding-{{ f.id }}" style="margin-bottom:12px">
+    <p><strong>{{ f.issue_id }}</strong>
+       <span class="pill">{{ f.severity }}</span>
+       <span class="muted">· {{ f.location }} · {{ f.category }}</span></p>
+    <p><strong>AI finding:</strong> {{ f.finding }}</p>
+    {% if f.remediation %}<p class="muted"><strong>Remediation:</strong> {{ f.remediation }}</p>{% endif %}
+    {% if f.source_ref %}<p class="muted"><strong>KB reference:</strong> {{ f.source_ref }}</p>{% endif %}
+
+    {% if fv %}
+      {% if fv.action == 'accepted' %}
+        <span class="pill pill--approved">✓ Accepted</span>
+      {% elif fv.action == 'rejected' %}
+        <span class="pill pill--rejected">✗ Rejected</span>
+      {% else %}
+        <span class="pill">✎ Amended</span>
+      {% endif %}
+      <span class="muted">by {{ fv.verifier_name }} ({{ fv.verifier_role }}) · {{ fv.created_at }}</span>
+      {% if fv.comment %}<p class="muted"><strong>Comment:</strong> {{ fv.comment }}</p>{% endif %}
+      {% if fv.action == 'amended' %}
+        <p><strong>Amended text:</strong> {{ fv.amended_text }}</p>
+      {% endif %}
+    {% else %}
+      <span class="pill">— Not yet verified</span>
+    {% endif %}
+
+    <form method="post" action="/proposals/{{ p.id }}/finding/{{ f.id }}/verify" style="margin-top:8px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-secondary" name="action" value="accepted" type="submit">✓ Accept</button>
+      <button class="btn btn-danger" name="action" value="rejected" type="button"
+              onclick="document.getElementById('rej-{{ f.id }}').style.display='block'">✗ Reject</button>
+      <button class="btn" name="action" value="amended" type="button"
+              onclick="document.getElementById('amd-{{ f.id }}').style.display='block'">✎ Amend</button>
+      <div id="rej-{{ f.id }}" style="display:none;margin-top:6px">
+        <textarea name="comment" rows="2" placeholder="Required comment explaining rejection" style="width:100%"></textarea>
+        <button class="btn btn-danger" name="action" value="rejected" type="submit" style="margin-top:4px">Submit reject</button>
+      </div>
+      <div id="amd-{{ f.id }}" style="display:none;margin-top:6px">
+        <textarea name="amended_text" rows="2" placeholder="Amended finding text" style="width:100%"></textarea>
+        <textarea name="comment" rows="1" placeholder="Optional comment" style="width:100%;margin-top:4px"></textarea>
+        <button class="btn" name="action" value="amended" type="submit" style="margin-top:4px">Submit amendment</button>
+      </div>
+    </form>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="card"><p class="muted">No AI critique findings for this proposal yet. Run AI processing first.</p></div>
+{% endif %}
+{% endblock %}

@@ -455,6 +455,91 @@ def proposal_critical_verification_record(proposal_id: str, request: Request,
     return RedirectResponse("/critical-verifications", status_code=303)
 
 
+
+# ── Critique Verification (per-finding) — Phase 1 ──────────────
+def _finding_verification_rows(conn, proposal_id):
+    """Return latest findings + current verification per finding for a proposal."""
+    latest_ver = conn.execute(
+        "SELECT MAX(draft_version) AS v FROM critique_findings WHERE proposal_id=?",
+        (proposal_id,),
+    ).fetchone()["v"] or 0
+    findings = [dict(r) for r in conn.execute(
+        "SELECT * FROM critique_findings WHERE proposal_id=? AND draft_version=? ORDER BY id",
+        (proposal_id, latest_ver),
+    ).fetchall()]
+    fvs = {r["finding_id"]: dict(r) for r in conn.execute(
+        "SELECT fv.*, u.display_name AS verifier_name FROM finding_verifications fv "
+        "JOIN users u ON u.id=fv.verifier_id WHERE fv.proposal_id=?", (proposal_id,)
+    ).fetchall()}
+    return findings, fvs
+
+
+@app.get("/proposals/{proposal_id}/critique-verification")
+def critique_verification_page(proposal_id: str, request: Request):
+    conn = get_db(); user = get_current_user(request, conn)
+    require_role(user, ["supervisor", "director", "itsm"])
+    p = conn.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    if not p:
+        conn.close(); raise HTTPException(status_code=404, detail="Proposal not found")
+    findings, fvs = _finding_verification_rows(conn, proposal_id)
+    conn.close()
+    return render(request, "critique_verification.html", f"Critique Verification {proposal_id}",
+                  user=user, p=dict(p), findings=findings, fvs=fvs,
+                  error=request.query_params.get("error", ""),
+                  reviewed=request.query_params.get("reviewed", ""))
+
+
+@app.post("/proposals/{proposal_id}/finding/{finding_id}/verify")
+def finding_verify(proposal_id: str, finding_id: int, request: Request,
+                   action: str = Form(...), amended_text: str = Form(""),
+                   comment: str = Form(""), csrf_token: str = Form(...)):
+    check_csrf(request, csrf_token)
+    conn = get_db(); user = get_current_user(request, conn)
+    require_role(user, ["supervisor", "director", "itsm"])
+    if action not in ("accepted", "rejected", "amended"):
+        conn.close(); raise HTTPException(status_code=400, detail="Invalid action")
+    finding = conn.execute(
+        "SELECT * FROM critique_findings WHERE id=? AND proposal_id=?", (finding_id, proposal_id)
+    ).fetchone()
+    if not finding:
+        conn.close(); raise HTTPException(status_code=404, detail="Finding not found")
+    if action == "rejected" and not comment.strip():
+        conn.close()
+        return RedirectResponse(f"/proposals/{proposal_id}/critique-verification?error=comment_required#finding-{finding_id}", status_code=303)
+    if action == "amended" and not amended_text.strip():
+        conn.close()
+        return RedirectResponse(f"/proposals/{proposal_id}/critique-verification?error=amended_required#finding-{finding_id}", status_code=303)
+
+    prev = conn.execute(
+        "SELECT action FROM finding_verifications WHERE finding_id=?", (finding_id,)
+    ).fetchone()
+    prev_action = prev["action"] if prev else ""
+    now = utcnow()
+
+    conn.execute(
+        "INSERT INTO finding_verifications (finding_id, proposal_id, verifier_id, verifier_role, action, amended_text, comment, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?) "
+        "ON CONFLICT(finding_id) DO UPDATE SET verifier_id=excluded.verifier_id, verifier_role=excluded.verifier_role, "
+        "action=excluded.action, amended_text=excluded.amended_text, comment=excluded.comment, created_at=excluded.created_at",
+        (finding_id, proposal_id, user["id"], user["role"], action, amended_text.strip(), comment.strip(), now),
+    )
+    new_res_state = {"accepted": "resolved", "rejected": "dismissed", "amended": "amended"}[action]
+    conn.execute("UPDATE critique_findings SET resolution_state=? WHERE id=?", (new_res_state, finding_id))
+
+    import json as _json
+    audit(conn, user["id"], f"FINDING_{action.upper()}", "critique_finding", str(finding_id),
+          _json.dumps({
+              "proposal_id": proposal_id, "finding_id": finding_id,
+              "user_id": user["id"], "role": user["role"],
+              "previous_status": prev_action, "new_status": action,
+              "original_finding": finding["finding"] or "",
+              "amended_text": amended_text.strip(),
+              "comment": comment.strip(), "timestamp": now,
+          }))
+    conn.commit(); conn.close()
+    return RedirectResponse(f"/proposals/{proposal_id}/critique-verification?reviewed={finding_id}#finding-{finding_id}", status_code=303)
+
+
 @app.get("/proposals/{proposal_id}/management-decision")
 def proposal_management_decision(proposal_id: str, request: Request):
     conn = get_db()
@@ -477,12 +562,18 @@ def proposal_management_decision(proposal_id: str, request: Request):
         "JOIN users u ON u.id=cv.verifier_id WHERE cv.proposal_id=? ORDER BY cv.id DESC",
         (proposal_id,)
     ).fetchall()]
+    findings, fvs = _finding_verification_rows(conn, proposal_id)
+    accepted = [f for f in findings if fvs.get(f["id"], {}).get("action") == "accepted"]
+    amended  = [f for f in findings if fvs.get(f["id"], {}).get("action") == "amended"]
+    rejected = [f for f in findings if fvs.get(f["id"], {}).get("action") == "rejected"]
+    awaiting = [f for f in findings if f["id"] not in fvs]
     from app.services.markdown import render_markdown
     draft_html = render_markdown(latest_draft["content"]) if latest_draft else ""
     conn.close()
     return render(request, "management_decision_detail.html", f"Management Decision {proposal_id}",
                   user=user, p=dict(p), rows=rows, draft_html=draft_html, latest_draft=latest_draft,
-                  cv_records=cv_records)
+                  cv_records=cv_records, findings=findings, fvs=fvs,
+                  accepted=accepted, amended=amended, rejected=rejected, awaiting=awaiting)
 
 
 @app.post("/proposals/{proposal_id}/management-decision")

@@ -54,6 +54,15 @@
 </div>
 {% endif %}
 
+
+{% if user and user.role in ('director', 'itsm', 'supervisor') %}
+<div class="card">
+  <h3>Critique Verification</h3>
+  <p class="muted">Review AI findings — accept, reject or amend each finding.</p>
+  <p><a class="action-link" href="/proposals/{{ p.id }}/critique-verification">Open Critique Verification →</a></p>
+</div>
+{% endif %}
+
 <div class="card">
   <h3>Management Report — KEY FOCUS ACTIVITIES (KFA 2.0) PROJECT REPORT + VERIFICATION SUMMARY</h3>
   <p class="muted">The KFA 2.0 Draft with Verification Summary.</p>
